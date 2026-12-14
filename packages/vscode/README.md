@@ -28,5 +28,5 @@ You can also switch parallel sessions visually from the **Session source** dropd
 ## Privacy & Pricing
 
 - 100% local log parsing and distillation; source code and transcripts never leave your machine.
-- 7-day full free trial, then one-time Pro purchase (¥59.9 / $29.9, no subscription).
+- Pro subscription: ¥3.9 / month in mainland China or $19.9 / year elsewhere, renewing automatically. New subscribers get a 7-day free trial (the first charge comes 7 days after you sign up); cancel any time.
 - Documentation: https://zhiyuanv.com/warmpass.html · Privacy Policy: https://zhiyuanv.com/software.html#warmpass-privacy

@@ -8769,19 +8769,34 @@ function applyPromoEvent(state, id, event, form, now, app) {
 // ../../packages/kit-core/dist/products.generated.js
 var GENERATED_PRODUCTS = [
   { id: "archlens", name: "ArchLens", homeDir: ".archlens" },
+  { id: "bidmatch", name: "BidMatch", homeDir: ".bidmatch" },
   { id: "bothpage", name: "NoteButler", homeDir: ".bothpage" },
+  { id: "citeproof", name: "CiteProof", homeDir: ".citeproof" },
   { id: "claimdiff", name: "ClaimDiff", homeDir: ".claimdiff" },
+  { id: "cvtailor", name: "CVTailor", homeDir: ".cvtailor" },
   { id: "domcraft", name: "DomCraft", homeDir: ".domcraft" },
+  { id: "exampress", name: "ExamPress", homeDir: ".exampress" },
   { id: "glotgrid", name: "GlotGrid", homeDir: ".glotgrid" },
+  { id: "gradenote", name: "GradeNote", homeDir: ".gradenote" },
   { id: "inkmap", name: "Inkmap", homeDir: ".inkmap" },
+  { id: "invosift", name: "InvoSift", homeDir: ".invosift" },
   { id: "keepfix", name: "KeepFix", homeDir: ".keepfix" },
+  { id: "noterecall", name: "NoteRecall", homeDir: ".noterecall" },
   { id: "pactpulse", name: "PactPulse", homeDir: ".pactpulse" },
+  { id: "payslice", name: "PaySlice", homeDir: ".payslice" },
+  { id: "plaintone", name: "PlainTone", homeDir: ".plaintone" },
   { id: "planvas", name: "Planvas", homeDir: ".planvas" },
   { id: "proofstage", name: "ProofStage", homeDir: ".proofstage" },
+  { id: "redmast", name: "RedMast", homeDir: ".redmast" },
   { id: "schemadock", name: "SchemaDock", homeDir: ".schemadock" },
+  { id: "scorelens", name: "ScoreLens", homeDir: ".scorelens" },
   { id: "sheetforge", name: "SheetForge", homeDir: ".sheetforge" },
   { id: "shipshield", name: "ShipShield", homeDir: ".shipshield" },
+  { id: "thesisfit", name: "ThesisFit", homeDir: ".thesisfit" },
+  { id: "tokenlid", name: "TokenLid", homeDir: ".tokenlid" },
+  { id: "undovault", name: "UndoVault", homeDir: ".undovault" },
   { id: "warmpass", name: "WarmPass", homeDir: ".warmpass" },
+  { id: "welayout", name: "WeLayout", homeDir: ".welayout" },
   { id: "wiredag", name: "WireDag", homeDir: ".wiredag" }
 ];
 
@@ -8789,6 +8804,24 @@ var GENERATED_PRODUCTS = [
 var YUNFAN_PRODUCTS = GENERATED_PRODUCTS;
 function installedDirs(products = YUNFAN_PRODUCTS) {
   return Object.fromEntries(products.map((product) => [product.id, product.homeDir]));
+}
+
+// ../../packages/kit-core/dist/feedback.js
+var VSCODE_EXTENSIONS = {
+  bothpage: ["bothpage", "bothpage-vscode"],
+  claimdiff: ["claimdiff", "claimdiff-vscode"],
+  planvas: ["planvas", "planvas"],
+  wiredag: ["wiredag", "wiredag-vscode"]
+};
+var OPEN_VSX_HOSTS = /* @__PURE__ */ new Set(["cursor", "windsurf", "trae", "qoder", "antigravity"]);
+function productStoreReviewUrl(productIdOrSlug, host) {
+  const slug = productIdOrSlug.trim().toLowerCase().replace(/-pro$/, "") || "inkmap";
+  const [publisher, extName] = VSCODE_EXTENSIONS[slug] ?? ["inkmap", `${slug}-vscode`];
+  const h = (host ?? "").trim().toLowerCase();
+  if (OPEN_VSX_HOSTS.has(h)) {
+    return `https://open-vsx.org/extension/${encodeURIComponent(publisher)}/${encodeURIComponent(extName)}/reviews`;
+  }
+  return `https://marketplace.visualstudio.com/items?itemName=${encodeURIComponent(`${publisher}.${extName}`)}&ssr=false#review-details`;
 }
 
 // ../../packages/kit-core/dist/index.js
@@ -9097,6 +9130,14 @@ function releaseEntitlement(origin, token) {
     signal: AbortSignal.timeout(5e3)
   });
 }
+function cancelSubscriptionRequest(origin, token) {
+  return fetch(origin + api("/billing/v1/subscription/cancel"), {
+    method: "POST",
+    headers: { authorization: "Bearer " + token },
+    redirect: "error",
+    signal: AbortSignal.timeout(15e3)
+  });
+}
 function telemetryRequest(origin, payload) {
   return fetch(origin + api("/billing/v1/telemetry"), {
     method: "POST",
@@ -9151,12 +9192,18 @@ function applyEntitlement(ctx, state) {
   const account = typeof state.account === "string" ? state.account.trim().slice(0, 64) : "";
   if (!connected && state.pending === true && ctx.current.connected)
     return;
+  const expiresAt = typeof state.expiresAt === "string" ? Date.parse(state.expiresAt) : NaN;
+  if (active && Number.isFinite(expiresAt))
+    ctx.subscription = { expiresAt, renews: state.renews === true, ...state.trial === true && { trial: true } };
+  else
+    delete ctx.subscription;
   update(ctx, active, connected, account);
 }
 function update(ctx, pro, connected = false, account, signInAgain = false) {
   const effectivePro = pro || Boolean(ctx.appleTx?.transactionId);
   const cleanAccount = (connected || signInAgain) && account ? account : void 0;
-  if (ctx.current.pro === effectivePro && Boolean(ctx.current.connected) === connected && ctx.current.account === cleanAccount && Boolean(ctx.current.signInAgain) === signInAgain)
+  const subscription = pro ? ctx.subscription : void 0;
+  if (ctx.current.pro === effectivePro && Boolean(ctx.current.connected) === connected && ctx.current.account === cleanAccount && Boolean(ctx.current.signInAgain) === signInAgain && ctx.current.expiresAt === subscription?.expiresAt && ctx.current.renews === subscription?.renews && Boolean(ctx.current.trial) === Boolean(subscription?.trial))
     return;
   ctx.current = {
     pro: effectivePro,
@@ -9164,6 +9211,7 @@ function update(ctx, pro, connected = false, account, signInAgain = false) {
     ...connected && { connected: true },
     ...cleanAccount && { account: cleanAccount },
     ...signInAgain && { signInAgain: true },
+    ...subscription && { expiresAt: subscription.expiresAt, renews: subscription.renews, ...subscription.trial && { trial: true } },
     ...ctx.lastSignIn && { lastSignIn: ctx.lastSignIn }
   };
   notify(ctx);
@@ -9350,18 +9398,24 @@ var import_node_os2 = require("node:os");
 var import_node_path11 = require("node:path");
 var home = (kit) => process.env[env(kit, "HOME")] || (0, import_node_path11.join)((0, import_node_os2.homedir)(), kit.config.homeDir);
 async function atomicCreateIfMissing(path12, initialContent) {
+  return (await createIfMissing(path12, initialContent)).value;
+}
+async function createIfMissing(path12, initialContent) {
   try {
-    return await (0, import_promises.readFile)(path12, "utf8");
+    return { value: await (0, import_promises.readFile)(path12, "utf8"), created: false };
   } catch (error62) {
     if (error62.code !== "ENOENT")
       throw error62;
     await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path12), { recursive: true, mode: 448 });
     const temporary = path12 + "." + (0, import_node_crypto.randomUUID)();
+    let created = true;
     try {
       await (0, import_promises.writeFile)(temporary, initialContent, { mode: 384, flag: "wx" });
       await (0, import_promises.link)(temporary, path12).catch(async (err2) => {
-        if (err2.code === "EEXIST")
+        if (err2.code === "EEXIST") {
+          created = false;
           return;
+        }
         if (err2.code === "EPERM" || err2.code === "ENOSYS" || err2.code === "EXDEV") {
           await (0, import_promises.rename)(temporary, path12);
           return;
@@ -9372,10 +9426,27 @@ async function atomicCreateIfMissing(path12, initialContent) {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
-    return await (0, import_promises.readFile)(path12, "utf8");
+    return { value: await (0, import_promises.readFile)(path12, "utf8"), created };
   }
 }
 var reviewUsagePath = (kit) => (0, import_node_path11.join)(home(kit), "review-prompt");
+var feedbackMarkerPath = (kit) => (0, import_node_path11.join)(home(kit), "has-feedback");
+async function hasFeedbackMarker(kit) {
+  try {
+    await (0, import_promises.stat)(feedbackMarkerPath(kit));
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function markFeedbackSubmitted(kit) {
+  try {
+    const path12 = feedbackMarkerPath(kit);
+    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path12), { recursive: true, mode: 448 });
+    await (0, import_promises.writeFile)(path12, "1", { mode: 384 });
+  } catch {
+  }
+}
 async function readReviewUsage(kit) {
   const count = (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
   try {
@@ -9417,23 +9488,46 @@ function fileSessionStorage(kit, path12 = (0, import_node_path11.join)(home(kit)
     }
   };
 }
-async function localTrialDeadline(kit) {
-  const path12 = (0, import_node_path11.join)(home(kit), "trial-start");
-  const value = await atomicCreateIfMissing(path12, String(Date.now()));
+var UNWRITABLE = /* @__PURE__ */ new Set(["EACCES", "EPERM", "EROFS", "ENOTDIR", "ENOENT"]);
+function trialStartPlaces(kit) {
+  let account = "user";
+  try {
+    account = (0, import_node_os2.userInfo)().username.replace(/[^\w.-]/g, "_") || account;
+  } catch {
+  }
+  return [(0, import_node_path11.join)(home(kit), "trial-start"), (0, import_node_path11.join)((0, import_node_os2.tmpdir)(), `${kit.config.homeDir.replace(/^\./, "")}-${account}`, "trial-start")];
+}
+async function localTrial(kit) {
+  let path12 = "";
+  let value;
+  let startedNow = false;
+  for (const place of trialStartPlaces(kit)) {
+    try {
+      ({ value, created: startedNow } = await createIfMissing(place, String(Date.now())));
+      path12 = place;
+      break;
+    } catch (error62) {
+      if (!UNWRITABLE.has(error62.code ?? ""))
+        throw error62;
+    }
+  }
+  if (value === void 0)
+    return { deadline: Date.now() + trialMs(kit.config), startedNow: false };
   let started = Number(value);
   if (!Number.isSafeInteger(started) || started <= 0 || started > Date.now()) {
     started = Date.now();
-    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path12), { recursive: true, mode: 448 });
     const temporary = path12 + "." + (0, import_node_crypto.randomUUID)();
     try {
+      await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path12), { recursive: true, mode: 448 });
       await (0, import_promises.writeFile)(temporary, String(started), { mode: 384, flag: "wx" });
       await (0, import_promises.rename)(temporary, path12);
+    } catch {
     } finally {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
   }
-  return started + trialMs(kit.config);
+  return { deadline: started + trialMs(kit.config), startedNow };
 }
 
 // ../../packages/kit-node/dist/license/waiting.js
@@ -9634,10 +9728,13 @@ async function startTrial(ctx) {
     ctx.current = { ...ctx.current, pro: true };
   if (ctx.noTrial)
     return;
-  const trialUntil = await localTrialDeadline(ctx.kit).catch(() => void 0);
-  if (ctx.disposed || trialUntil === void 0)
+  const trial = await localTrial(ctx.kit).catch(() => void 0);
+  if (ctx.disposed || trial === void 0)
     return;
+  const trialUntil = trial.deadline;
   ctx.current = { ...ctx.current, trialUntil };
+  if (trial.startedNow && trialUntil > Date.now())
+    ctx.trialStartedNow = true;
   scheduleTrialExpiry(ctx, trialUntil);
 }
 async function mustPayFirst(ctx) {
@@ -9938,6 +10035,35 @@ async function revokeApplePurchase(ctx, tx) {
   update(ctx, false, Boolean(ctx.current.connected), ctx.current.account);
   return ctx.current;
 }
+async function cancelSubscription(ctx) {
+  await hydrateSession(ctx);
+  let origin;
+  let token;
+  try {
+    ({ origin, token } = JSON.parse(await ctx.storage.read() ?? "{}"));
+  } catch {
+  }
+  if (typeof token !== "string" || origin !== billingOrigin(ctx.kit, ctx.getOrigin()))
+    return { ok: false, reason: "signedOut" };
+  try {
+    const res = await cancelSubscriptionRequest(origin, token);
+    if (res.status === 401)
+      return { ok: false, reason: "signedOut" };
+    if (res.status === 404)
+      return { ok: false, reason: "none" };
+    if (!res.ok)
+      return { ok: false, reason: "unavailable" };
+    const answer = await res.json().catch(() => null);
+    const expiresAt = typeof answer?.expiresAt === "string" ? Date.parse(answer.expiresAt) : NaN;
+    if (!Number.isFinite(expiresAt))
+      return { ok: false, reason: "unavailable" };
+    ctx.subscription = { expiresAt, renews: false, ...ctx.subscription?.trial && { trial: true } };
+    update(ctx, ctx.current.pro, Boolean(ctx.current.connected), ctx.current.account, Boolean(ctx.current.signInAgain));
+    return { ok: true, value: ctx.current };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
 async function deactivate(ctx) {
   await hydrateSession(ctx);
   ctx.pendingAppleBind = void 0;
@@ -10130,193 +10256,12 @@ async function orderPro(ctx, localeHint) {
 }
 
 // ../../packages/kit-node/dist/license/telemetry.js
-var import_node_os3 = require("node:os");
-var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
-  "plugin_activate",
-  "plugin_install",
-  "onboarding_view",
-  "expired_nudge_view",
-  "expired_nudge_shown",
-  "md_seen",
-  "onboarding_dismiss",
-  "skill_load"
-]);
-function inferNodeHost(kit) {
-  const forced = process.env[env(kit, "HOST")];
-  if (forced)
-    return forced;
-  if (process.env.ANTIGRAVITY_CONFIG_DIR)
-    return "antigravity";
-  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
-    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
-    if (app.includes("cursor"))
-      return "cursor";
-    if (app.includes("windsurf"))
-      return "windsurf";
-    if (app.includes("trae"))
-      return "trae";
-    if (app.includes("qoder"))
-      return "qoder";
-    return "vscode";
-  }
-  return "cli";
-}
-async function sendPendingTelemetry(ctx) {
-  if (ctx.disposed || !ctx.pendingEvents.size)
-    return;
-  let origin;
-  try {
-    origin = billingOrigin(ctx.kit, ctx.getOrigin());
-  } catch {
-    return;
-  }
-  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
-    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
-      return;
-    }
-    const norm = (p) => {
-      const clean = p.replace(/\\/g, "/");
-      return process.platform === "win32" ? clean.toLowerCase() : clean;
-    };
-    const sysTmp = norm((0, import_node_os3.tmpdir)()).replace(/\/+$/, "");
-    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os3.homedir)()].filter(Boolean).map(norm);
-    for (const h of homesToCheck) {
-      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
-        return;
-      }
-    }
-  }
-  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
-  if (ctx.disposed || !id || !ctx.pendingEvents.size)
-    return;
-  await (ctx.trial ??= startTrial(ctx));
-  const events = {};
-  for (const [k, v] of ctx.pendingEvents.entries())
-    events[k] = v;
-  ctx.pendingEvents.clear();
-  const tier = usageTier(ctx);
-  const os2 = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
-  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
-  await telemetryRequest(origin, {
-    product: ctx.kit.config.id,
-    installId: id,
-    host: hostName,
-    os: os2,
-    version: ctx.kit.config.version,
-    locale: clientLocale(ctx.kit),
-    tier,
-    events
-  }).catch(() => {
-  });
-}
-function track(ctx, event, count = 1, hostHint) {
-  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
-    return;
-  if (hostHint)
-    ctx.detectedHost = hostHint;
-  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
-    ctx.sentAppOpen = true;
-    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
-  }
-  if (event !== "app_open") {
-    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
-  }
-  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
-    countForReview(ctx, event, count);
-  if (ctx.telemetryTimer)
-    return;
-  ctx.telemetryTimer = setTimeout(() => {
-    ctx.telemetryTimer = void 0;
-    void sendPendingTelemetry(ctx);
-  }, 800);
-  ctx.telemetryTimer.unref();
-}
-async function flushTelemetry(ctx) {
-  if (ctx.telemetryTimer) {
-    clearTimeout(ctx.telemetryTimer);
-    ctx.telemetryTimer = void 0;
-  }
-  await sendPendingTelemetry(ctx);
-}
-
-// ../../packages/kit-node/dist/license/kit.js
-function createLicenseKit(config2) {
-  const kit = {
-    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config2 },
-    review: config2.review,
-    cachedOsLocale: void 0
-  };
-  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
-    const ctx = createServiceContext(kit, storage, getOrigin, {
-      loginOnly,
-      host: defaultHost,
-      waitPollMs,
-      reviewPrompt,
-      noTrial,
-      codeOnlyEmail,
-      appleIap
-    });
-    return {
-      async state(options) {
-        await (ctx.trial ??= startTrial(ctx));
-        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
-        if (await sessionChangedElsewhere(ctx)) {
-          ctx.lastCheck = 0;
-          ctx.retryAfter = 0;
-        }
-        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
-          await refresh(ctx);
-        await parkUnpaidSession(ctx);
-        await ctx.reviewCounting;
-        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
-          ctx.reviewDue = false;
-          const usage = await readReviewUsage(kit).catch(() => void 0);
-          if (usage && !usage.done) {
-            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
-            });
-            return { ...ctx.current, reviewPrompt: true };
-          }
-        }
-        return ctx.current;
-      },
-      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
-      orderPro: (localeHint) => orderPro(ctx, localeHint),
-      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
-      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
-      ...appleIap && {
-        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
-        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
-      },
-      deactivate: () => deactivate(ctx),
-      onChange(listener) {
-        ctx.listeners.add(listener);
-        return () => ctx.listeners.delete(listener);
-      },
-      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
-      flushTelemetry: () => flushTelemetry(ctx),
-      dispose() {
-        ctx.disposed = true;
-        clearWaiting(ctx);
-        clearTimeout(ctx.trialTimer);
-        clearTimeout(ctx.timer);
-        clearTimeout(ctx.telemetryTimer);
-        ctx.pendingEvents.clear();
-        ctx.listeners.clear();
-      }
-    };
-  }
-  return {
-    licenseService,
-    fileSessionStorage: (path12) => fileSessionStorage(kit, path12),
-    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
-    detectOsLocale: () => detectOsLocale(kit)
-  };
-}
+var import_node_os4 = require("node:os");
 
 // ../../packages/kit-node/dist/promo.js
 var import_node_crypto2 = require("node:crypto");
 var import_node_fs10 = require("node:fs");
-var import_node_os4 = require("node:os");
+var import_node_os3 = require("node:os");
 var import_node_path12 = require("node:path");
 var INSTALLED_DIRS = installedDirs();
 var FETCH_TIMEOUT_MS = 2500;
@@ -10338,9 +10283,13 @@ var pause = (ms) => new Promise((resolve4) => {
   timer.unref?.();
 });
 var osName = () => process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "";
+function doNotTrack() {
+  const v = (process.env.DO_NOT_TRACK ?? "").trim().toLowerCase();
+  return v !== "" && v !== "0" && v !== "false";
+}
 function createPromoKit(config2) {
   const env2 = (name) => process.env[`${config2.envPrefix}_${name}`];
-  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os4.homedir)(), ".yunfan"));
+  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os3.homedir)(), ".yunfan"));
   const stateFile = () => (0, import_node_path12.join)(dir(), "promo-state.json");
   const installFile = () => (0, import_node_path12.join)(dir(), `promo-install-${config2.app}`);
   const queueFile = () => (0, import_node_path12.join)(dir(), `promo-events-${config2.app}.json`);
@@ -10382,7 +10331,7 @@ function createPromoKit(config2) {
   };
   const isInstalled = (app) => {
     const folder = installedDirs2[app];
-    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os4.homedir)(), folder));
+    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os3.homedir)(), folder));
   };
   const install2 = () => {
     if (installId)
@@ -10435,7 +10384,7 @@ function createPromoKit(config2) {
     const data = cached2 ?? (pending ? await Promise.race([pending, pause(FETCH_TIMEOUT_MS)]) : void 0);
     return data ? { ...plain, image: data, ...imageRatio && { imageRatio } } : plain;
   }
-  const feedOff = () => env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
+  const feedOff = () => doNotTrack() || env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
   function query(request) {
     const q = new URLSearchParams({ app: config2.app, locale: request.locale, tier: request.tier });
     if (request.host)
@@ -10632,15 +10581,365 @@ function createPromoKit(config2) {
   };
 }
 
+// ../../packages/kit-node/dist/license/telemetry.js
+var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
+  "plugin_activate",
+  "plugin_install",
+  "onboarding_view",
+  "expired_nudge_view",
+  "expired_nudge_shown",
+  "md_seen",
+  "onboarding_dismiss",
+  "skill_load"
+]);
+function inferNodeHost(kit) {
+  const forced = process.env[env(kit, "HOST")];
+  if (forced)
+    return forced;
+  if (process.env.ANTIGRAVITY_CONFIG_DIR)
+    return "antigravity";
+  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
+    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
+    if (app.includes("cursor"))
+      return "cursor";
+    if (app.includes("windsurf"))
+      return "windsurf";
+    if (app.includes("trae"))
+      return "trae";
+    if (app.includes("qoder"))
+      return "qoder";
+    return "vscode";
+  }
+  return "cli";
+}
+async function sendPendingTelemetry(ctx) {
+  if (ctx.disposed || !ctx.pendingEvents.size)
+    return;
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return;
+  }
+  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
+    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || doNotTrack() || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
+      return;
+    }
+    const norm = (p) => {
+      const clean = p.replace(/\\/g, "/");
+      return process.platform === "win32" ? clean.toLowerCase() : clean;
+    };
+    const sysTmp = norm((0, import_node_os4.tmpdir)()).replace(/\/+$/, "");
+    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os4.homedir)()].filter(Boolean).map(norm);
+    for (const h of homesToCheck) {
+      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
+        return;
+      }
+    }
+  }
+  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  if (ctx.disposed || !id || !ctx.pendingEvents.size)
+    return;
+  await (ctx.trial ??= startTrial(ctx));
+  const events = {};
+  for (const [k, v] of ctx.pendingEvents.entries())
+    events[k] = v;
+  ctx.pendingEvents.clear();
+  const tier = usageTier(ctx);
+  const os2 = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
+  await telemetryRequest(origin, {
+    product: ctx.kit.config.id,
+    installId: id,
+    host: hostName,
+    os: os2,
+    version: ctx.kit.config.version,
+    locale: clientLocale(ctx.kit),
+    tier,
+    events
+  }).catch(() => {
+  });
+}
+function track(ctx, event, count = 1, hostHint) {
+  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
+    return;
+  if (hostHint)
+    ctx.detectedHost = hostHint;
+  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
+    ctx.sentAppOpen = true;
+    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
+  }
+  if (event !== "app_open") {
+    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
+  }
+  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
+    countForReview(ctx, event, count);
+  if (ctx.telemetryTimer)
+    return;
+  ctx.telemetryTimer = setTimeout(() => {
+    ctx.telemetryTimer = void 0;
+    void sendPendingTelemetry(ctx);
+  }, 800);
+  ctx.telemetryTimer.unref();
+}
+async function flushTelemetry(ctx) {
+  if (ctx.telemetryTimer) {
+    clearTimeout(ctx.telemetryTimer);
+    ctx.telemetryTimer = void 0;
+  }
+  await sendPendingTelemetry(ctx);
+}
+
+// ../../packages/kit-node/dist/license/feedback.js
+var FeedbackServiceError = class extends Error {
+  status;
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+};
+var api2 = (path12) => path12;
+var TICKET_ID = /^fb_[0-9a-f]{24,32}$/;
+async function readStoredToken(ctx, origin) {
+  await hydrateSession(ctx);
+  try {
+    const stored = await ctx.storage.read();
+    if (!stored)
+      return void 0;
+    const record2 = JSON.parse(stored);
+    if (record2.origin === origin && typeof record2.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(record2.token)) {
+      return record2.token;
+    }
+  } catch {
+  }
+  return void 0;
+}
+async function feedbackHeaders(ctx, origin, hostHint) {
+  const token = await readStoredToken(ctx, origin);
+  const installId = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  const os2 = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  const locale = clientLocale(ctx.kit);
+  return {
+    [ctx.kit.config.localeHeader]: locale,
+    "x-yunfan-host": hostName,
+    "x-yunfan-os": os2,
+    "x-yunfan-version": ctx.kit.config.version,
+    ...installId && { "x-yunfan-install": installId },
+    ...token && { authorization: "Bearer " + token }
+  };
+}
+async function parseFeedbackResponse(res, fallbackError) {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = body && typeof body.error === "string" ? body.error : fallbackError;
+    throw new FeedbackServiceError(res.status, msg);
+  }
+  return body;
+}
+function normalizeTicket(raw) {
+  return {
+    id: raw.id,
+    product: raw.product,
+    status: raw.status === "closed" ? "closed" : "open",
+    category: raw.category || "bug",
+    content: raw.content,
+    imageCount: raw.imageCount,
+    unread: raw.unread === true,
+    ...typeof raw.lastReply === "string" && raw.lastReply && { lastReply: raw.lastReply },
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    ...Array.isArray(raw.messages) && {
+      messages: raw.messages.map((m) => ({
+        id: m.id,
+        senderType: m.senderType === "support" ? "support" : "user",
+        senderName: m.senderName,
+        content: m.content,
+        images: Array.isArray(m.images) ? m.images.filter((u) => typeof u === "string") : [],
+        createdAt: m.createdAt
+      }))
+    }
+  };
+}
+function storeReviewUrl(ctx, hostHint) {
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  return productStoreReviewUrl(ctx.kit.config.id, hostName);
+}
+async function listFeedback(ctx, hostHint, live = false) {
+  if (!live && !await hasFeedbackMarker(ctx.kit)) {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const url2 = `${origin}${api2("/billing/v1/feedback")}?product=${encodeURIComponent(ctx.kit.config.id)}`;
+  const res = await fetch(url2, { headers, redirect: "error", signal: AbortSignal.timeout(8e3) });
+  const data = await parseFeedbackResponse(res, "Unable to load feedback.");
+  if (Array.isArray(data.items) && data.items.length > 0) {
+    await markFeedbackSubmitted(ctx.kit);
+  }
+  return {
+    items: Array.isArray(data.items) ? data.items.map((t) => normalizeTicket({ ...t, messages: [] })) : [],
+    unreadCount: typeof data.unreadCount === "number" && data.unreadCount > 0 ? data.unreadCount : 0,
+    reviewUrl: storeReviewUrl(ctx, hostHint)
+  };
+}
+async function getFeedback(ctx, id, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}`, {
+    headers,
+    redirect: "error",
+    signal: AbortSignal.timeout(8e3)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to load feedback thread."));
+}
+async function submitFeedback(ctx, input2, hostHint) {
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  await (ctx.trial ??= startTrial(ctx));
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    product: ctx.kit.config.id,
+    category: input2.category ?? "bug",
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...typeof input2.contact === "string" && input2.contact.trim() && { contact: input2.contact.trim() },
+    tier: usageTier(ctx),
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(origin + api2("/billing/v1/feedback"), {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  const created = normalizeTicket(await parseFeedbackResponse(res, "Unable to submit feedback."));
+  await markFeedbackSubmitted(ctx.kit);
+  return created;
+}
+async function replyFeedback(ctx, id, input2, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}/messages`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to send reply."));
+}
+
+// ../../packages/kit-node/dist/license/kit.js
+function createLicenseKit(config2) {
+  const kit = {
+    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config2 },
+    review: config2.review,
+    cachedOsLocale: void 0
+  };
+  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
+    const ctx = createServiceContext(kit, storage, getOrigin, {
+      loginOnly,
+      host: defaultHost,
+      waitPollMs,
+      reviewPrompt,
+      noTrial,
+      codeOnlyEmail,
+      appleIap
+    });
+    return {
+      async state(options) {
+        await (ctx.trial ??= startTrial(ctx));
+        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
+        if (await sessionChangedElsewhere(ctx)) {
+          ctx.lastCheck = 0;
+          ctx.retryAfter = 0;
+        }
+        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
+          await refresh(ctx);
+        await parkUnpaidSession(ctx);
+        await ctx.reviewCounting;
+        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
+          ctx.reviewDue = false;
+          const usage = await readReviewUsage(kit).catch(() => void 0);
+          if (usage && !usage.done) {
+            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
+            });
+            return { ...ctx.current, reviewPrompt: true };
+          }
+        }
+        return ctx.current;
+      },
+      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
+      orderPro: (localeHint) => orderPro(ctx, localeHint),
+      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
+      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
+      ...appleIap && {
+        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
+        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
+      },
+      cancelSubscription: () => cancelSubscription(ctx),
+      deactivate: () => deactivate(ctx),
+      trialStartedNow: () => ctx.trialStartedNow === true,
+      onChange(listener) {
+        ctx.listeners.add(listener);
+        return () => ctx.listeners.delete(listener);
+      },
+      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
+      flushTelemetry: () => flushTelemetry(ctx),
+      listFeedback: (hostHint, live) => listFeedback(ctx, hostHint, live),
+      getFeedback: (id, hostHint) => getFeedback(ctx, id, hostHint),
+      submitFeedback: (input2, hostHint) => submitFeedback(ctx, input2, hostHint),
+      replyFeedback: (id, input2, hostHint) => replyFeedback(ctx, id, input2, hostHint),
+      storeReviewUrl: (hostHint) => storeReviewUrl(ctx, hostHint),
+      dispose() {
+        ctx.disposed = true;
+        clearWaiting(ctx);
+        clearTimeout(ctx.trialTimer);
+        clearTimeout(ctx.timer);
+        clearTimeout(ctx.telemetryTimer);
+        ctx.pendingEvents.clear();
+        ctx.listeners.clear();
+      }
+    };
+  }
+  return {
+    licenseService,
+    fileSessionStorage: (path12) => fileSessionStorage(kit, path12),
+    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
+    detectOsLocale: () => detectOsLocale(kit)
+  };
+}
+
 // ../../packages/kit-node/dist/account-routes.js
 var DEFAULT_MAX_BODY = 64 * 1024;
+var FEEDBACK_MAX_BODY = 3 * 1024 * 1024;
 var LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?$/;
 var HINT = /^[A-Za-z0-9._-]{1,64}$/;
 var TRACK_EVENT = /^[a-z][a-z0-9_]{0,39}$/;
 var PROMO_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+var FEEDBACK_ITEM_GET = /^feedback\/(fb_[0-9a-f]{24,32})$/;
+var FEEDBACK_ITEM_REPLY = /^feedback\/(fb_[0-9a-f]{24,32})\/messages$/;
+var FEEDBACK_CATEGORIES = /* @__PURE__ */ new Set(["bug", "feature", "billing", "ux", "other"]);
 var PROMO_EVENTS = /* @__PURE__ */ new Set(["shown", "clicked", "dismissed", "dismissed_app", "opted_out"]);
-var GET_PATHS = /* @__PURE__ */ new Set(["state", "events"]);
-var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "track"]);
+var GET_PATHS = /* @__PURE__ */ new Set(["state", "events", "feedback", "feedback-thread"]);
+var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "subscription-cancel", "track", "feedback", "feedback-reply", "review-open"]);
 var PROMO_PATHS = /* @__PURE__ */ new Set(["promo", "promo-event", "promo-off"]);
 var Refusal = class extends Error {
   status;
@@ -10661,6 +10960,7 @@ function stateFields(state) {
     ...typeof state.account === "string" && { account: state.account },
     ...typeof state.lastSignIn === "string" && { lastSignIn: state.lastSignIn },
     ...state.signInAgain === true && { signInAgain: true },
+    ...typeof state.expiresAt === "number" && Number.isFinite(state.expiresAt) && { expiresAt: state.expiresAt, renews: state.renews === true, ...state.trial === true && { trial: true } },
     ...state.reviewPrompt === true && { reviewPrompt: true },
     ...(opens > 0 || edits > 0) && { usage: { opens, edits } }
   };
@@ -10668,6 +10968,19 @@ function stateFields(state) {
 var text2 = (value) => typeof value === "string" ? value : "";
 var hint = (value) => value && HINT.test(value) ? value : void 0;
 var formOf = (value) => value === "inline" ? "inline" : "popup";
+function parseFeedbackAttachments(raw) {
+  if (raw === void 0)
+    return void 0;
+  if (!Array.isArray(raw) || raw.length > 4)
+    throw new Refusal(400, "At most 4 images may be attached.");
+  return raw.map((item) => {
+    if (!item || typeof item !== "object" || typeof item.data !== "string") {
+      throw new Refusal(400, "Invalid image attachment.");
+    }
+    const mime = item.mimeType;
+    return { data: item.data, ...typeof mime === "string" && mime && { mimeType: mime } };
+  });
+}
 function send(res, status, body, extra = {}) {
   if (res.headersSent) {
     res.end();
@@ -10819,6 +11132,13 @@ data: ${JSON.stringify(shown)}
         const answer = result.ok ? { ok: true, value: await present(result.value, binding, request) } : { ok: false, reason: result.reason };
         return { result: answer };
       }
+      case "subscription-cancel": {
+        const license = service(binding);
+        if (typeof license.cancelSubscription !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported" });
+        const result = await license.cancelSubscription();
+        return { result: result.ok ? { ok: true, value: await present(result.value, binding, request) } : result };
+      }
       case "signout": {
         const license = service(binding);
         await license.deactivate();
@@ -10829,6 +11149,36 @@ data: ${JSON.stringify(shown)}
         if (TRACK_EVENT.test(event) && options.trackingAllowed?.(binding, request) !== false)
           binding.service?.track?.(event);
         return {};
+      }
+      case "review-open": {
+        const license = service(binding);
+        if (typeof license.storeReviewUrl !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const url2 = license.storeReviewUrl(binding.host);
+        let opened = false;
+        if (body.open === true && options.openUrl && /^https:\/\//i.test(url2)) {
+          try {
+            await options.openUrl(url2);
+            opened = true;
+          } catch {
+          }
+        }
+        return { url: url2, ...opened && { opened: true } };
+      }
+      case "feedback": {
+        const license = service(binding);
+        if (typeof license.submitFeedback !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const rawCat = text2(body.category).trim().toLowerCase();
+        const category = rawCat && FEEDBACK_CATEGORIES.has(rawCat) ? rawCat : "bug";
+        const images = parseFeedbackAttachments(body.images);
+        const ticket = await license.submitFeedback({
+          category,
+          content: text2(body.content),
+          ...typeof body.contact === "string" && { contact: body.contact },
+          ...images && { images }
+        }, binding.host);
+        return { ticket };
       }
       case "promo": {
         const placement = typeof body.placement === "string" ? body.placement : promo.placements[0];
@@ -10871,13 +11221,18 @@ data: ${JSON.stringify(shown)}
         if (host === void 0)
           throw new Refusal(403, "forbidden");
         const path12 = url2.pathname.slice(prefix.length);
-        const method = GET_PATHS.has(path12) ? "GET" : POST_PATHS.has(path12) || promo && PROMO_PATHS.has(path12) ? "POST" : void 0;
-        if (!method)
+        const fbGetMatch = FEEDBACK_ITEM_GET.exec(path12);
+        const fbReplyMatch = FEEDBACK_ITEM_REPLY.exec(path12);
+        const canGet = GET_PATHS.has(path12) || Boolean(fbGetMatch);
+        const canPost = POST_PATHS.has(path12) || Boolean(fbReplyMatch) || Boolean(promo && PROMO_PATHS.has(path12));
+        if (!canGet && !canPost)
           throw new Refusal(404, "not found");
-        if (req.method !== method) {
-          send(res, 405, { error: "method not allowed" }, { allow: method });
+        if (req.method === "GET" && !canGet || req.method === "POST" && !canPost || req.method !== "GET" && req.method !== "POST") {
+          const allow = canGet && canPost ? "GET, POST" : canGet ? "GET" : "POST";
+          send(res, 405, { error: "method not allowed" }, { allow });
           return true;
         }
+        const method = req.method;
         if (!fromOwnPage2(req, host, method === "POST"))
           throw new Refusal(403, "forbidden");
         if (options.authorize && !await options.authorize(req, url2))
@@ -10888,7 +11243,9 @@ data: ${JSON.stringify(shown)}
           ...hint(url2.searchParams.get("host")) && { host: hint(url2.searchParams.get("host")) },
           ...hint(url2.searchParams.get("account")) && { account: hint(url2.searchParams.get("account")) }
         };
-        const body = method === "POST" ? await readBody(req, maxBody) : {};
+        const isFeedbackUpload = path12 === "feedback" || path12 === "feedback-reply" || Boolean(fbReplyMatch);
+        const bodyLimit = isFeedbackUpload ? Math.max(maxBody, FEEDBACK_MAX_BODY) : maxBody;
+        const body = method === "POST" ? await readBody(req, bodyLimit) : {};
         const binding = await options.resolve(request);
         if (path12 === "events") {
           openStream(request, res, binding);
@@ -10899,10 +11256,42 @@ data: ${JSON.stringify(shown)}
           send(res, 200, await present(state, binding, request));
           return true;
         }
+        if (path12 === "feedback" && method === "GET") {
+          if (!binding.service || typeof binding.service.listFeedback !== "function") {
+            send(res, 200, { items: [], unreadCount: 0 });
+            return true;
+          }
+          const live = url2.searchParams.get("live") === "1";
+          send(res, 200, await binding.service.listFeedback(binding.host, live));
+          return true;
+        }
+        if (fbGetMatch || path12 === "feedback-thread") {
+          const license = service(binding);
+          if (typeof license.getFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbGetMatch ? fbGetMatch[1] : text2(url2.searchParams.get("id"));
+          send(res, 200, { ticket: await license.getFeedback(ticketId, binding.host) });
+          return true;
+        }
+        if (fbReplyMatch || path12 === "feedback-reply") {
+          const license = service(binding);
+          if (typeof license.replyFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbReplyMatch ? fbReplyMatch[1] : text2(body.id);
+          const images = parseFeedbackAttachments(body.images);
+          const ticket = await license.replyFeedback(ticketId, {
+            content: text2(body.content),
+            ...images && { images }
+          }, binding.host);
+          send(res, 200, { ticket });
+          return true;
+        }
         send(res, 200, await post(path12, body, binding, request));
       } catch (error62) {
         if (error62 instanceof Refusal) {
           send(res, error62.status, error62.body ?? { error: error62.message }, error62.status === 413 ? { connection: "close" } : {});
+        } else if (error62 instanceof FeedbackServiceError) {
+          send(res, error62.status, { error: error62.message });
         } else {
           send(res, 500, { error: error62 instanceof Error ? error62.message : String(error62) });
         }
@@ -10924,6 +11313,9 @@ var import_node_fs11 = require("node:fs");
 var import_node_os5 = require("node:os");
 var import_node_path13 = require("node:path");
 
+// ../../packages/kit-node/dist/demo.js
+var import_node_crypto3 = require("node:crypto");
+
 // src/product.ts
 var import_node_os6 = require("node:os");
 var import_node_path14 = require("node:path");
@@ -10931,7 +11323,7 @@ var import_node_path14 = require("node:path");
 // package.json
 var package_default = {
   name: "warmpass",
-  version: "0.1.5",
+  version: "0.1.6",
   private: true,
   type: "module",
   description: "Cross-agent handoff engine and MCP server: turns the last coding session's local log into a capsule under 1,500 tokens for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.",
@@ -10984,11 +11376,11 @@ var product_default = {
   name: "WarmPass",
   productId: "warmpass-pro",
   homeDir: ".warmpass",
-  trialDays: 7,
+  trialDays: 0,
   generated: "src/product.generated.ts",
   priceCopies: [
     { file: "README.md" },
-    { file: "docs/selling.md" },
+    { file: "docs/selling.md", allow: ["\xA559.9", "$29.9"] },
     { file: "docs/design.md" },
     { file: "test/account.test.ts" }
   ]
@@ -11000,9 +11392,12 @@ var PRODUCT_CONFIG = {
   entitlement: "warmpass.pro",
   appName: "WarmPass",
   homeDir: ".warmpass",
-  trialDays: 7
+  trialDays: 0,
+  billingPeriod: "month",
+  cardBillingPeriod: "year",
+  subscriptionTrialDays: 7
 };
-var PRICE = { zh: "\xA559.9", en: "$29.9", fen: 5990, cents: 2990 };
+var PRICE = { zh: "\xA53.9", en: "$19.9", fen: 390, cents: 1990 };
 
 // src/product.ts
 var PRODUCT = {
@@ -11035,7 +11430,7 @@ function createAccount(product = PRODUCT) {
     testHomeMarkers: [`/temp/${product.slug}`, `${product.slug}-test-`]
   });
   const newService = (mode, host) => (
-    // restore 对应共享包的 loginOnly：试用到期后，没有 Pro 的账号不保持登录
+    // restore 对应共享包的 loginOnly：没有 Pro 的账号不保持登录
     kit.licenseService(kit.fileSessionStorage(), origin, { loginOnly: mode === "restore", host })
   );
   const services = /* @__PURE__ */ new Map();
@@ -11076,8 +11471,8 @@ function createAccount(product = PRODUCT) {
     locale: kit.detectOsLocale,
     bind,
     mayUse,
-    // 文件名是共享包定的（packages/kit-node/src/license/storage.ts 的 localTrialDeadline）；共享包没有"只看不开始"的接口
-    trialStarted: () => (0, import_node_fs12.existsSync)((0, import_node_path15.join)(productHome(product), "trial-start")),
+    // 文件名是共享包定的（packages/kit-node/src/license/storage.ts）：第一次取授权状态时写 trial-start，登录后写 billing-session
+    usedBefore: () => ["trial-start", "billing-session"].some((name) => (0, import_node_fs12.existsSync)((0, import_node_path15.join)(productHome(product), name))),
     promo(completed) {
       let asked;
       return {
@@ -11091,7 +11486,7 @@ function createAccount(product = PRODUCT) {
         origin,
         locale: kit.detectOsLocale,
         completed,
-        // 共享包在推荐之前问这一句：试用到期且没有 Pro 时什么都不推荐（和 KeepFix、WireDag 一样先看能不能用）。
+        // 共享包在推荐之前问这一句：没有 Pro 时什么都不推荐（和 KeepFix、WireDag 一样先看能不能用）。
         async enabled(binding) {
           asked = binding.service;
           if (!binding.service) return false;
@@ -11230,7 +11625,7 @@ function renderDshSkillMarkdown(nodeCommand, installedProgram) {
     "1. **Preview & List Parallel Sessions (`peek`)**:",
     `   - Run \`${cli} peek --repo "<current workspace root>" --exclude-host deepseek-harness --json\` to inspect recent sessions and \`candidates[]\` across coding agents (read-only, zero-token).`,
     "   - When the user asks to list parallel sessions (or multiple active sessions on different topics exist), render a numbered card list (`1. [host] (<time ago>, #shortId) \u2014 <title> \xB7 <touchedPaths>`) and add a one-line reply hint: `\u56DE\u590D\u300C\u63A5\u7B2C 1 \u6761\u7EE7\u7EED\u505A\uFF1A<\u4E0B\u4E00\u6B65\u4EFB\u52A1>\u300D\u5373\u53EF\u7CBE\u51C6\u63A5\u529B`.",
-    "   - If `peek` or `pull` exits with code `2` (`trialExpired` on stderr), tell the user that the WarmPass trial has ended and stop immediately without reading host logs manually.",
+    "   - If `peek` or `pull` exits with code `2` (`proRequired` on stderr), tell the user, in their language, that this needs WarmPass Pro (a subscription with a 7-day free trial for new subscribers) and nothing was done; stop immediately without reading host logs manually.",
     "2. **Pull Distilled Handoff Capsule (`pull`)**:",
     `   - Run \`${cli} pull --repo "<current workspace root>" --exclude-host deepseek-harness\` (add \`--session "<sessionId>"\` to pick a specific parallel conversation from \`candidates[]\`, \`--query "<topic>"\` to match by topic, \`--focus "<user's next-step objective>"\` for focus steering, or \`--mode research_ml\` for ML experiments).`,
     "3. **Execution Rules After Receiving `<warmpass_handoff>`**:",
@@ -40755,7 +41150,7 @@ var StdioServerTransport = class {
 
 // src/core/workspace.ts
 var import_node_child_process3 = require("node:child_process");
-var import_node_crypto3 = __toESM(require("node:crypto"), 1);
+var import_node_crypto4 = __toESM(require("node:crypto"), 1);
 var import_node_fs14 = __toESM(require("node:fs"), 1);
 var import_node_path18 = __toESM(require("node:path"), 1);
 var import_node_url2 = require("node:url");
@@ -40864,7 +41259,7 @@ function resolveGitPaths(startPath) {
 }
 function computeRepoHash(repoRoot) {
   const key = normalizePathKey(repoRoot);
-  return import_node_crypto3.default.createHash("sha256").update(key).digest("hex").slice(0, 16);
+  return import_node_crypto4.default.createHash("sha256").update(key).digest("hex").slice(0, 16);
 }
 function pathsMatchRepo(candidatePathOrUri, repoRoot) {
   if (!candidatePathOrUri) return false;
@@ -44115,10 +44510,10 @@ async function readSessionSlice(ref, maxTurns) {
 }
 
 // src/core/distiller.ts
-var import_node_crypto5 = __toESM(require("node:crypto"), 1);
+var import_node_crypto6 = __toESM(require("node:crypto"), 1);
 
 // src/core/sanitizer.ts
-var import_node_crypto4 = __toESM(require("node:crypto"), 1);
+var import_node_crypto5 = __toESM(require("node:crypto"), 1);
 var import_node_fs23 = __toESM(require("node:fs"), 1);
 var import_node_path25 = __toESM(require("node:path"), 1);
 var ANCHOR_TTL_MS = 24 * 60 * 60 * 1e3;
@@ -44217,7 +44612,7 @@ function detectCapsuleMode(slice, gitState, forceMode) {
   return "software_eng";
 }
 function makeStableId(prefix, seed) {
-  return `${prefix}_${import_node_crypto4.default.createHash("sha1").update(seed).digest("hex").slice(0, 8)}`;
+  return `${prefix}_${import_node_crypto5.default.createHash("sha1").update(seed).digest("hex").slice(0, 8)}`;
 }
 var STRONG_DECISION_RE = /(?:严禁|禁止|不得|固定使用|统一采用|已拍板|不可回退|决定采用|架构约束|must\s+not|do\s+not\s+(?:use|modify|touch|change)|never\s+(?:use|modify|touch|change)|locked\s+decision|we\s+decided\s+to|stick\s+with)/i;
 var WEAK_DECISION_RE = /(?:必须|务必|保持|must\s+(?:use|keep|remain|be)|always\s+(?:use|keep))/i;
@@ -44856,7 +45251,7 @@ function mergeLlmFieldsIntoCapsule(stage1, llmObj, disabledDeadEndIds) {
     const approach = typeof item.approach === "string" ? item.approach.trim().slice(0, 180) : "";
     const whyFailed = typeof item.whyFailed === "string" ? item.whyFailed.trim().slice(0, 220) : "";
     if (!approach || !whyFailed) return null;
-    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `de_${import_node_crypto5.default.createHash("sha1").update(approach).digest("hex").slice(0, 8)}`;
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : `de_${import_node_crypto6.default.createHash("sha1").update(approach).digest("hex").slice(0, 8)}`;
     return {
       id,
       approach,
@@ -45123,7 +45518,7 @@ function attachFormattedCompaction(rawCapsule, params) {
 }
 
 // src/core/store.ts
-var import_node_crypto6 = __toESM(require("node:crypto"), 1);
+var import_node_crypto7 = __toESM(require("node:crypto"), 1);
 var import_node_fs24 = __toESM(require("node:fs"), 1);
 var import_node_path26 = __toESM(require("node:path"), 1);
 var STALE_LOCK_MS = 1e4;
@@ -45173,7 +45568,7 @@ function withDirectoryLock(dirPath, fn) {
 function writeFileAtomicSync(filePath, content, mode = 384) {
   const dir = import_node_path26.default.dirname(filePath);
   ensureDirSecure(dir);
-  const tmpName = `.${import_node_path26.default.basename(filePath)}.${process.pid}.${import_node_crypto6.default.randomBytes(4).toString("hex")}.tmp`;
+  const tmpName = `.${import_node_path26.default.basename(filePath)}.${process.pid}.${import_node_crypto7.default.randomBytes(4).toString("hex")}.tmp`;
   const tmpPath = import_node_path26.default.join(dir, tmpName);
   import_node_fs24.default.writeFileSync(tmpPath, content, { encoding: "utf8", mode });
   try {
@@ -45803,13 +46198,16 @@ async function pullWorkspaceHandoff(options) {
 }
 
 // src/work.ts
-var TrialExpired = class extends Error {
+var ProRequired = class extends Error {
   constructor() {
-    super("trialExpired");
-    this.name = "TrialExpired";
+    super("proRequired");
+    this.name = "ProRequired";
   }
 };
-var TRIAL_ENDED_MCP = "The WarmPass trial has ended. Tell the user that, and stop. Do not work around it.";
+var PRO_REQUIRED_MCP = `WarmPass needs Pro for this: a subscription of ${PRICE.zh} / month in mainland China or ${PRICE.en} / year elsewhere, with a 7-day free trial for new subscribers. Nothing was done. Tell the user that, and stop. Do not work around it.`;
+function proRequiredText(locale) {
+  return locale === "zh" ? `\u8FD9\u662F Pro \u529F\u80FD\uFF1A\u9700\u8981\u5F00\u901A WarmPass Pro\uFF08${PRICE.zh} / \u6708\uFF0C\u65B0\u7528\u6237\u514D\u8D39\u8BD5\u7528 7 \u5929\uFF0C\u53EF\u968F\u65F6\u53D6\u6D88\uFF09\u3002\u8FD0\u884C \`warmpass serve\` \u767B\u5F55\u6216\u5F00\u901A\u3002` : `This is a Pro feature: subscribe to WarmPass Pro (${PRICE.en} / year, 7-day free trial for new subscribers, cancel any time). Run \`warmpass serve\` to sign in or subscribe.`;
+}
 function normalizeRouteHostKey(raw) {
   const s = (raw || "").trim().toLowerCase();
   if (s === "cursor") return "cursor";
@@ -45822,7 +46220,7 @@ function normalizeRouteHostKey(raw) {
 }
 function createWarmPass(account, host) {
   const ensure = async () => {
-    if (!await account.mayUse(host)) throw new TrialExpired();
+    if (!await account.mayUse(host)) throw new ProRequired();
   };
   return {
     ensure,
@@ -45941,15 +46339,15 @@ function createWarmPass(account, host) {
       return saveLiveIdeSignals(repoRoot, signals, machine);
     },
     async background() {
-      if (!account.trialStarted()) return "idle";
-      return await account.mayUse(host, { background: true }) ? "ready" : "expired";
+      if (!account.usedBefore()) return "idle";
+      return await account.mayUse(host, { background: true }) ? "ready" : "locked";
     }
   };
 }
 
 // src/mcp.ts
 var MODE_ENUM = ["software_eng", "research_ml"];
-var refused = () => ({ isError: true, content: [{ type: "text", text: TRIAL_ENDED_MCP }] });
+var refused = () => ({ isError: true, content: [{ type: "text", text: PRO_REQUIRED_MCP }] });
 var NEED_REPO_PATH = "Pass repoPath: the absolute path of the repository you are working in. This MCP server was not started inside a Git repository, so it cannot tell which project you mean.";
 function missingRepoPath(args, cwd) {
   if (args.repoPath?.trim()) return false;
@@ -46042,7 +46440,7 @@ ${available}`
       ]
     };
   } catch (error62) {
-    if (error62 instanceof TrialExpired) return refused();
+    if (error62 instanceof ProRequired) return refused();
     throw error62;
   }
 }
@@ -46164,13 +46562,18 @@ async function gate(warm, req, res) {
     await warm.ensure();
     return true;
   } catch (error62) {
-    if (error62 instanceof TrialExpired) {
+    if (error62 instanceof ProRequired) {
       req.resume();
-      sendJson(res, 402, { error: "trialExpired" });
+      sendJson(res, 402, { error: "proRequired" });
       return false;
     }
     throw error62;
   }
+}
+function missingRepo(res, typed) {
+  if (typeof typed !== "string" || !typed.trim() || (0, import_node_fs26.statSync)(typed.trim(), { throwIfNoEntry: false })?.isDirectory()) return false;
+  sendJson(res, 400, { error: "repository directory not found", code: "repoNotFound", detail: typed.trim() });
+  return true;
 }
 async function startWarmPassServer(options) {
   const product = options.product ?? PRODUCT;
@@ -46209,6 +46612,7 @@ async function startWarmPassServer(options) {
         if (path12 === "/api/peek" && req.method === "GET") {
           if (!await gate(warm, req, res)) return;
           const repoPath = url2.searchParams.get("repoPath") || fallbackRepo || void 0;
+          if (missingRepo(res, url2.searchParams.get("repoPath"))) return;
           const sessionId = url2.searchParams.get("sessionId")?.trim() || void 0;
           const query = url2.searchParams.get("query")?.trim() || void 0;
           const focus = url2.searchParams.get("focus")?.trim() || void 0;
@@ -46238,6 +46642,7 @@ async function startWarmPassServer(options) {
           const body = await readJson(req);
           if (!body) return sendJson(res, 400, { error: "invalid json" });
           const repoPath = typeof body.repoPath === "string" && body.repoPath || fallbackRepo || void 0;
+          if (missingRepo(res, body.repoPath)) return;
           const sessionId = typeof body.sessionId === "string" && body.sessionId.trim() ? body.sessionId.trim() : void 0;
           const query = typeof body.query === "string" && body.query.trim() ? body.query.trim() : void 0;
           const focus = typeof body.focus === "string" && body.focus.trim() ? body.focus.trim() : void 0;
@@ -46372,8 +46777,10 @@ function agoText(ms) {
   const hours = Math.round(mins / 60);
   return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
-function refused2() {
-  process.stderr.write("trialExpired\n");
+function refused2(locale) {
+  process.stderr.write(`proRequired
+${proRequiredText(locale)}
+`);
   return 2;
 }
 async function runCli(argv = process.argv.slice(2), machine = createMachineEnv()) {
@@ -46547,7 +46954,7 @@ async function runCli(argv = process.argv.slice(2), machine = createMachineEnv()
 ${HELP}`);
     return 1;
   } catch (error62) {
-    if (error62 instanceof TrialExpired) return refused2();
+    if (error62 instanceof ProRequired) return refused2(account.locale());
     throw error62;
   } finally {
     if (cmd !== "mcp" && cmd !== "serve") account.dispose();

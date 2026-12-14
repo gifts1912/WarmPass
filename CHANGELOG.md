@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 (2026-12-14)
+- **New pricing**: WarmPass Pro is now a subscription, ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically until you cancel. New subscribers get a 7-day free trial: nothing is charged when you sign up, the first charge comes 7 days later, and cancelling during the trial costs nothing. The one-time purchase is no longer sold; earlier one-time purchases remain valid forever.
+- **No local trial**: the 7-day trial that needed no account is gone. Without Pro, WarmPass answers that the feature needs Pro instead of saying a trial has ended (`proRequired` on the command line and the local page).
+
 ## 0.1.5 (2026-12-10)
 
 - **New name**: the listing is now "AI Chat History & Session Handoff · WarmPass". The description and keywords use the words people search for (chat history, session handoff, resume session) on every store and directory. Package names, commands and your licence are unchanged.

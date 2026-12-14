@@ -6,7 +6,7 @@ AI chat history and session handoff across Cursor, Claude Code, Codex, VS Code, 
 
 - 100% local log parsing and secret scrubbing
 - Software Engineering & ML Research dual modes
-- 7-day free trial, then one-time Pro purchase (¥59.9 / $29.9)
+- Pro subscription ¥3.9 / month (China) or $19.9 / year, 7-day free trial for new subscribers, cancel any time
 
 Open a new tab in the right sidebar and pick the **WarmPass** card on its guide page to review and resume work from other agents — or, while previewing a file, click **`WarmPass`** in the preview toolbar.
 
