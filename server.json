@@ -1,28 +1,25 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.zhiyuanvision-lang/warmpass",
+  "name": "com.zhiyuanv/warmpass",
   "title": "AI Chat History & Session Handoff · WarmPass",
   "description": "AI chat history, session handoff & resume across Claude Code, Codex, Cursor. Local.",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "websiteUrl": "https://zhiyuanv.com/warmpass.html",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/zhiyuanvision-lang/WarmPass/main/packages/vscode/images/icon.png",
-      "mimeType": "image/png",
-      "sizes": [
-        "256x256"
-      ]
+      "src": "https://www.zhiyuanv.com/assets/icons/warmpass.svg",
+      "mimeType": "image/svg+xml"
     }
   ],
   "repository": {
-    "url": "https://github.com/zhiyuanvision-lang/WarmPass",
-    "source": "github"
+    "url": "https://gitlab.com/zhiyuanv/WarmPass",
+    "source": "gitlab"
   },
   "packages": [
     {
       "registryType": "npm",
       "identifier": "warmpass-mcp",
-      "version": "0.1.6",
+      "version": "0.1.8",
       "transport": {
         "type": "stdio"
       },

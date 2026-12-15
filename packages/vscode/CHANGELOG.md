@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 (2026-12-15)
+
+- Domestic edition detection now selects Domestic (¥3.9 / month, WeChat Pay) whenever Chinese appears anywhere in the OS preferred language list (macOS `AppleLanguages`, Windows `User Profile\Languages` / `LocaleName`, Linux `LANGUAGE`), even when not the primary language, with `navigator.languages` fallback in client scripts.
+- Replaced the paywall and account panel bundle link with NoteRecall cross-promotion (`https://www.zhiyuanv.com/noterecall.html`).
+
+## 0.1.7 (2026-12-14)
+
+- Migrate Official MCP Registry namespace to `com.zhiyuanv/warmpass` and mirror public repo on GitLab.
+
 ## 0.1.6 (2026-12-14)
 - **New pricing**: WarmPass Pro is now a subscription, ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically until you cancel. New subscribers get a 7-day free trial: nothing is charged when you sign up, the first charge comes 7 days later, and cancelling during the trial costs nothing. The one-time purchase is no longer sold; earlier one-time purchases remain valid forever.
 - **No local trial**: the 7-day trial that needed no account is gone. Without Pro, WarmPass answers that the feature needs Pro instead of saying a trial has ended (`proRequired` on the command line and the local page).

@@ -8920,11 +8920,34 @@ function createServiceContext(kit, storage, getOrigin, options) {
 var ZH_LOCALE_RE = /^zh(?:[-_.]|$)/i;
 var EN_LOCALE_RE = /^en(?:[-_.]|$)/i;
 var DOMESTIC_TIME_ZONE = /^(Asia\/(Shanghai|Chongqing|Chungking|Harbin|Urumqi|Beijing)|PRC)$/i;
-function parseAppleLanguages(output2) {
-  const match = /^\(\s*(?:"([^"]+)"|([^\s,)]+))/m.exec(output2);
-  return match?.[1] ?? match?.[2] ?? "";
-}
 var posixLocale = (env2) => (env2.LC_ALL || env2.LC_MESSAGES || env2.LANG || "").trim();
+var hasZh = (locales) => locales.some((l) => ZH_LOCALE_RE.test(l.trim()));
+function parseAppleLanguageList(output2) {
+  const body = /^\s*\(([\s\S]*?)\)\s*$/.exec(output2)?.[1];
+  if (!body)
+    return [];
+  const list2 = [];
+  const re = /"([^"]+)"|([^\s,)]+)/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const val = (m[1] ?? m[2] ?? "").trim();
+    if (val)
+      list2.push(val);
+  }
+  return list2;
+}
+function parseWindowsLanguages(output2) {
+  const raw = /Languages\s+REG_\w+\s+(.+)/i.exec(output2)?.[1];
+  if (!raw)
+    return [];
+  return raw.split(/\\0|\0|[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+}
+function hasZhPosixEnv(envMap) {
+  const langList = (envMap.LANGUAGE || "").split(":").map((s) => s.trim()).filter(Boolean);
+  if (hasZh(langList))
+    return true;
+  return ZH_LOCALE_RE.test(posixLocale(envMap));
+}
 function systemLocaleProbe() {
   let timeZone = "";
   let intlLocale = "";
@@ -8950,25 +8973,40 @@ function resolveOsLocale(kit, probe) {
     return "en";
   if (DOMESTIC_TIME_ZONE.test(probe.timeZone))
     return "zh";
-  let language = "";
   if (probe.platform === "darwin") {
     try {
-      language = parseAppleLanguages(probe.run("defaults", ["read", "-g", "AppleLanguages"]));
+      const output2 = probe.run("defaults", ["read", "-g", "AppleLanguages"]);
+      return hasZh(parseAppleLanguageList(output2)) ? "zh" : "en";
     } catch {
-      language = posixLocale(probe.env);
+      return hasZhPosixEnv(probe.env) ? "zh" : "en";
     }
-  } else if (probe.platform === "win32") {
+  }
+  if (probe.platform === "win32") {
+    let foundAny = false;
+    try {
+      const langs = parseWindowsLanguages(probe.run("reg", ["query", "HKCU\\Control Panel\\International\\User Profile", "/v", "Languages"]));
+      if (langs.length > 0) {
+        foundAny = true;
+        if (hasZh(langs))
+          return "zh";
+      }
+    } catch {
+    }
     try {
       const output2 = probe.run("reg", ["query", "HKCU\\Control Panel\\International", "/v", "LocaleName"]);
-      language = /LocaleName\s+REG_\w+\s+(\S+)/i.exec(output2)?.[1] ?? "";
+      const localeName = /LocaleName\s+REG_\w+\s+(\S+)/i.exec(output2)?.[1] ?? "";
+      if (localeName) {
+        foundAny = true;
+        if (ZH_LOCALE_RE.test(localeName))
+          return "zh";
+      }
     } catch {
     }
-    if (!language)
-      language = probe.intlLocale;
-  } else {
-    language = posixLocale(probe.env);
+    if (foundAny)
+      return "en";
+    return ZH_LOCALE_RE.test(probe.intlLocale) ? "zh" : "en";
   }
-  return ZH_LOCALE_RE.test(language) ? "zh" : "en";
+  return hasZhPosixEnv(probe.env) ? "zh" : "en";
 }
 function detectOsLocale(kit) {
   const explicit = (process.env[env(kit, "LOCALE")] || "").trim();
@@ -9748,7 +9786,7 @@ async function mustPayFirst(ctx) {
   return ctx.current.trialUntil !== void 0 && ctx.current.trialUntil <= Date.now();
 }
 function usageTier(ctx) {
-  return ctx.current.pro ? "pro" : (ctx.current.trialUntil ?? 0) > Date.now() ? "trial" : "expired";
+  return ctx.current.pro ? ctx.current.trial ? "trial" : "pro" : (ctx.current.trialUntil ?? 0) > Date.now() ? "trial" : "expired";
 }
 function countForReview(ctx, event, count) {
   ctx.reviewCounting = ctx.reviewCounting.then(async () => {
@@ -10255,6 +10293,72 @@ async function orderPro(ctx, localeHint) {
   return { status: "needsPhone" };
 }
 
+// ../../packages/kit-node/dist/license/mcp-host.js
+var noted;
+function hostFromMcpClientName(name) {
+  const n = (name ?? "").trim().toLowerCase();
+  if (!n)
+    return void 0;
+  if (n.includes("antigravity"))
+    return "antigravity";
+  if (n.includes("cursor"))
+    return "cursor";
+  if (n.includes("codex"))
+    return "codex";
+  if (n.includes("windsurf"))
+    return "windsurf";
+  if (n.includes("qoder"))
+    return "qoder";
+  if (n.includes("trae"))
+    return "trae";
+  if (n.includes("workbuddy") || n.includes("work buddy"))
+    return "workbuddy";
+  if (n.includes("deepseek") || n.includes("dsh") || n.includes("harness"))
+    return "deepseek";
+  if (n.includes("visual studio code") || n.includes("vscode") || n.includes("vs code") || n.includes("vscodium"))
+    return "vscode";
+  if (/claude[\s_-]?code/.test(n))
+    return "claude-code";
+  if (n.includes("claude"))
+    return "claude";
+  return void 0;
+}
+function noteMcpClient(name) {
+  const host = hostFromMcpClientName(name);
+  if (host)
+    noted = host;
+}
+function notedMcpHost() {
+  return noted;
+}
+var UNRESOLVED = /* @__PURE__ */ new Set(["mcp", "mcp-app"]);
+function inferMcpSpawnHost() {
+  if (process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID)
+    return void 0;
+  const env2 = process.env;
+  if (env2.ANTIGRAVITY_CONFIG_DIR || env2.ANTIGRAVITY_AGENT)
+    return "antigravity";
+  if (env2.CLAUDECODE === "1" || env2.CLAUDE_PLUGIN_ROOT || env2.CLAUDE_CODE_ENTRYPOINT)
+    return "claude-code";
+  for (const key of Object.keys(env2)) {
+    if (key.startsWith("CURSOR_"))
+      return "cursor";
+  }
+  return void 0;
+}
+function refineTelemetryHost(host) {
+  if (!host || !UNRESOLVED.has(host))
+    return host;
+  return noted || inferMcpSpawnHost() || host;
+}
+function bindMcpClient(server) {
+  const prev = server.server.oninitialized;
+  server.server.oninitialized = () => {
+    noteMcpClient(server.server.getClientVersion?.()?.name);
+    prev?.();
+  };
+}
+
 // ../../packages/kit-node/dist/license/telemetry.js
 var import_node_os4 = require("node:os");
 
@@ -10647,7 +10751,7 @@ async function sendPendingTelemetry(ctx) {
   ctx.pendingEvents.clear();
   const tier = usageTier(ctx);
   const os2 = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
-  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
+  const hostName = refineTelemetryHost(ctx.detectedHost) || inferNodeHost(ctx.kit);
   await telemetryRequest(origin, {
     product: ctx.kit.config.id,
     installId: id,
@@ -10663,8 +10767,11 @@ async function sendPendingTelemetry(ctx) {
 function track(ctx, event, count = 1, hostHint) {
   if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
     return;
-  if (hostHint)
-    ctx.detectedHost = hostHint;
+  const hinted = refineTelemetryHost(hostHint);
+  if (hinted)
+    ctx.detectedHost = hinted;
+  else
+    ctx.detectedHost = refineTelemetryHost(ctx.detectedHost) || ctx.detectedHost;
   if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
     ctx.sentAppOpen = true;
     ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
@@ -10718,7 +10825,7 @@ async function feedbackHeaders(ctx, origin, hostHint) {
   const token = await readStoredToken(ctx, origin);
   const installId = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
   const os2 = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
-  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  const hostName = refineTelemetryHost(hostHint) || refineTelemetryHost(ctx.detectedHost) || inferNodeHost(ctx.kit);
   const locale = clientLocale(ctx.kit);
   return {
     [ctx.kit.config.localeHeader]: locale,
@@ -10762,7 +10869,7 @@ function normalizeTicket(raw) {
   };
 }
 function storeReviewUrl(ctx, hostHint) {
-  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  const hostName = refineTelemetryHost(hostHint) || refineTelemetryHost(ctx.detectedHost) || inferNodeHost(ctx.kit);
   return productStoreReviewUrl(ctx.kit.config.id, hostName);
 }
 async function listFeedback(ctx, hostHint, live = false) {
@@ -11191,7 +11298,7 @@ data: ${JSON.stringify(shown)}
           return { item: null };
         const item = await promo.kit.next({
           form: binding.account === "restore" ? "inline" : formOf(body.form),
-          tier: state.pro ? "pro" : "trial",
+          tier: state.pro && !state.trial ? "pro" : "trial",
           completed: await promo.completed(binding, request),
           locale: promo.locale(),
           placement,
@@ -11323,7 +11430,7 @@ var import_node_path14 = require("node:path");
 // package.json
 var package_default = {
   name: "warmpass",
-  version: "0.1.6",
+  version: "0.1.8",
   private: true,
   type: "module",
   description: "Cross-agent handoff engine and MCP server: turns the last coding session's local log into a capsule under 1,500 tokens for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.",
@@ -11435,7 +11542,7 @@ function createAccount(product = PRODUCT) {
   );
   const services = /* @__PURE__ */ new Map();
   function bind(hostHint, accountHint) {
-    const host = (hostHint || env2("HOST") || "browser").trim().toLowerCase() || "browser";
+    const host = (hostHint || env2("HOST") || notedMcpHost() || "browser").trim().toLowerCase() || "browser";
     const mode = accountHint === "restore" || RESTORE_ONLY_HOSTS.has(host) ? "restore" : "purchase";
     const key = `${mode}:${host}`;
     let service = services.get(key);
@@ -46219,8 +46326,9 @@ function normalizeRouteHostKey(raw) {
   return "";
 }
 function createWarmPass(account, host) {
+  let sessionHost = host;
   const ensure = async () => {
-    if (!await account.mayUse(host)) throw new ProRequired();
+    if (!await account.mayUse(sessionHost)) throw new ProRequired();
   };
   return {
     ensure,
@@ -46234,7 +46342,7 @@ function createWarmPass(account, host) {
           {
             ts: (/* @__PURE__ */ new Date()).toISOString(),
             action: "peek",
-            callerHost: host || "unknown",
+            callerHost: sessionHost || "unknown",
             repoRoot: res.repoRoot,
             ...options?.excludeHost ? { excludeHost: options.excludeHost } : {},
             ...options?.preferredHost ? { preferredHost: options.preferredHost } : {},
@@ -46254,7 +46362,7 @@ function createWarmPass(account, host) {
         );
       } catch {
       }
-      account.bind(host).service.track?.("capsule_peek", 1, host);
+      account.bind(sessionHost).service.track?.("capsule_peek", 1, sessionHost);
       return res;
     },
     async peekInBackground(options) {
@@ -46272,7 +46380,7 @@ function createWarmPass(account, host) {
           {
             ts: (/* @__PURE__ */ new Date()).toISOString(),
             action: "pull",
-            callerHost: host || "unknown",
+            callerHost: sessionHost || "unknown",
             repoRoot: cap?.repoRoot ?? options?.repoPath,
             ...options?.excludeHost ? { excludeHost: options.excludeHost } : {},
             ...options?.preferredHost ? { preferredHost: options.preferredHost } : {},
@@ -46301,28 +46409,28 @@ function createWarmPass(account, host) {
         );
       } catch {
       }
-      const svc = account.bind(host).service;
-      svc.track?.("capsule_pull", 1, host);
+      const svc = account.bind(sessionHost).service;
+      svc.track?.("capsule_pull", 1, sessionHost);
       if (res.tierUsed) {
         svc.track?.(
           res.tierUsed === "P1_host" ? "distill_p1" : res.tierUsed === "P3_deterministic" ? "distill_p3" : "distill_p2",
           1,
-          host
+          sessionHost
         );
       }
       if (res.capsule) {
-        svc.track?.(res.capsule.mode === "research_ml" ? "mode_ml" : "mode_swe", 1, host);
+        svc.track?.(res.capsule.mode === "research_ml" ? "mode_ml" : "mode_swe", 1, sessionHost);
       }
       if (options?.focus?.trim()) {
-        svc.track?.("focus_handoff", 1, host);
+        svc.track?.("focus_handoff", 1, sessionHost);
       }
       if (Array.isArray(options?.disabledDeadEndIds) && options.disabledDeadEndIds.length > 0) {
-        svc.track?.("deadend_untick", options.disabledDeadEndIds.length, host);
+        svc.track?.("deadend_untick", options.disabledDeadEndIds.length, sessionHost);
       }
       const src = normalizeRouteHostKey(res.capsule?.sourceHost);
-      const dst = normalizeRouteHostKey(host);
+      const dst = normalizeRouteHostKey(sessionHost);
       if (src && dst && src !== dst) {
-        svc.track?.(`route_${src}_to_${dst}`, 1, host);
+        svc.track?.(`route_${src}_to_${dst}`, 1, sessionHost);
       }
       return res;
     },
@@ -46340,7 +46448,10 @@ function createWarmPass(account, host) {
     },
     async background() {
       if (!account.usedBefore()) return "idle";
-      return await account.mayUse(host, { background: true }) ? "ready" : "locked";
+      return await account.mayUse(sessionHost, { background: true }) ? "ready" : "locked";
+    },
+    noteSessionHost(next) {
+      if (!sessionHost || sessionHost === "mcp") sessionHost = next;
     }
   };
 }
@@ -46447,11 +46558,15 @@ ${available}`
 function createWarmPassMcpServer(options) {
   const product = options.product ?? PRODUCT;
   const server = new McpServer({ name: product.slug, version: product.version });
-  const call = (name, args) => runWarmPassTool(options.warm, name, args, options.machine, {
-    cwd: options.cwd,
-    // 启动参数里写明的宿主优先；没写就看客户端握手时报的名字
-    selfHost: options.selfHost ?? hostFromClientName(server.server.getClientVersion()?.name)
-  });
+  bindMcpClient(server);
+  const call = (name, args) => {
+    const selfHost = options.selfHost ?? hostFromClientName(server.server.getClientVersion()?.name);
+    if (selfHost) options.warm.noteSessionHost(selfHost);
+    return runWarmPassTool(options.warm, name, args, options.machine, {
+      cwd: options.cwd,
+      ...selfHost && { selfHost }
+    });
+  };
   server.registerTool(
     "warmpass_peek",
     {
