@@ -43,7 +43,7 @@
     "warmpass"
   ],
   "skills": "./skills/warmpass",
-  "repository": "https://github.com/zhiyuanvision-lang/WarmPass",
+  "repository": "https://github.com/gifts1912/WarmPass",
   "mcpServers": "./mcp.json",
   "logo": "./packages/claude-plugin/.claude-plugin/icon.png",
   "commands": "./commands"

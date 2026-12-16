@@ -27,4 +27,4 @@ Whenever handing off an active coding or ML experiment session — or resuming f
 
 ## Documentation & 3-Second Review Panel
 
-Full documentation, 6-host automatic local log extraction, and 3-second capsule review UI: https://zhiyuanv.com/warmpass.html and https://github.com/zhiyuanvision-lang/WarmPass.
+Full documentation, 6-host automatic local log extraction, and 3-second capsule review UI: https://zhiyuanv.com/warmpass.html and https://github.com/gifts1912/WarmPass.

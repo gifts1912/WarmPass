@@ -2,7 +2,7 @@
 
 > **AI chat history and session handoff for coding agents: resume session context in your next agent without pasting transcripts — a local capsule under `1,500 tokens`.**
 
-[![zhiyuanvision-lang/WarmPass MCP server](https://glama.ai/mcp/servers/zhiyuanvision-lang/WarmPass/badges/score.svg)](https://glama.ai/mcp/servers/zhiyuanvision-lang/WarmPass)
+[![gifts1912/WarmPass MCP server](https://glama.ai/mcp/servers/gifts1912/WarmPass/badges/score.svg)](https://glama.ai/mcp/servers/gifts1912/WarmPass)
 
 ![AI Chat History & Session Handoff · WarmPass — Switch from Antigravity to Claude Code in 2 Steps](https://www.zhiyuanv.com/gifs/demo-warmpass-en.gif)
 
@@ -58,15 +58,15 @@ Or run the MCP server directly:
 
 ### VS Code / Cursor / Windsurf / TRAE
 
-Install **AI Chat History & Session Handoff · WarmPass** (`inkmap.warmpass-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.warmpass-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/warmpass-vscode) (in **TRAE**, you can also install `warmpass-<version>.vsix` from [GitHub Releases](https://github.com/zhiyuanvision-lang/WarmPass/releases/latest) via **Extensions → Install from VSIX** or add the MCP config above in TRAE MCP Settings).
+Install **AI Chat History & Session Handoff · WarmPass** (`inkmap.warmpass-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.warmpass-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/warmpass-vscode) (in **TRAE**, you can also install `warmpass-<version>.vsix` from [GitHub Releases](https://github.com/gifts1912/WarmPass/releases/latest) via **Extensions → Install from VSIX** or add the MCP config above in TRAE MCP Settings).
 
 ### ChatGPT & OpenAI Codex (Universal Agent Plugin & GitHub Marketplace)
 
-- **ChatGPT Web & Desktop (`chatgpt.com/plugins`)**: Download [`warmpass-chatgpt-plugin.zip`](https://github.com/zhiyuanvision-lang/WarmPass/releases/latest/download/warmpass-chatgpt-plugin.zip), open `https://chatgpt.com/plugins`, and click **Add → Upload plugin archive**.
+- **ChatGPT Web & Desktop (`chatgpt.com/plugins`)**: Download [`warmpass-chatgpt-plugin.zip`](https://github.com/gifts1912/WarmPass/releases/latest/download/warmpass-chatgpt-plugin.zip), open `https://chatgpt.com/plugins`, and click **Add → Upload plugin archive**.
 - **Codex CLI & Enterprise GitHub Marketplace**:
 
 ```bash
-codex plugin marketplace add zhiyuanvision-lang/WarmPass
+codex plugin marketplace add gifts1912/WarmPass
 ```
 
 ## Example: Pick & Resume Across Parallel Chats in 2 Steps
@@ -106,5 +106,15 @@ WarmPass pulls that exact `sessionId` with your new `focus`, distilling locked d
 
 - Homepage: https://zhiyuanv.com/warmpass.html
 - Pricing & All Products: https://zhiyuanv.com/software.html#warmpass
-- Issues & Support: https://github.com/zhiyuanvision-lang/WarmPass/issues
+- Issues & Support: https://github.com/gifts1912/WarmPass/issues
 - Privacy Policy: https://zhiyuanv.com/software.html#warmpass-privacy
+
+---
+
+## More Local-First Tools by Zhiyuan Vision
+
+- **[AI Notes, Memo & Second Brain · NoteRecall](https://www.zhiyuanv.com/en/noterecall.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/NoteRecall)) — Native macOS, Windows & Linux desktop app + local `stdio` MCP server. Keep plain-text Markdown notes in `~/NoteRecall` and your own LLM API keys strictly in `~/.noterecall` (zero cloud upload, GDPR / UK-GDPR / PIPEDA / PDPA friendly), with confirm-before-filing capture, per-item TODO progress, and character-verified date-cited Q&A (`brew install --cask gifts1912/tap/noterecall`).
+- **[Inkmap](https://www.zhiyuanv.com/en/inkmap.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/InkMap)) — Two-way editable Markdown mind map, logic chart & Mermaid visual canvas.
+- **[ClaimDiff](https://www.zhiyuanv.com/en/claimdiff.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/ClaimDiff)) — Feature-grouped AI git diff verification & split-commit studio.
+- **[WarmPass](https://www.zhiyuanv.com/en/warmpass.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/WarmPass)) — Cross-agent (<1,500-token) live coding session handoff across Cursor, Claude Code, Codex & Antigravity.
+

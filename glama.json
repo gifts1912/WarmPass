@@ -1,7 +1,7 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "maintainers": [
-    "zhiyuanvision-lang"
+    "gifts1912"
   ],
   "name": "warmpass-mcp",
   "description": "Switch coding agents without the cold start or a pasted transcript: WarmPass turns the last session's local log into a handoff capsule under 1,500 tokens — goal, decisions, dead ends, next step — for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code and Antigravity."
