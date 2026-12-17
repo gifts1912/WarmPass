@@ -100,7 +100,7 @@ WarmPass pulls that exact `sessionId` with your new `focus`, distilling locked d
 - **Goal-Directed Focus & Editable Drafts**: Pass an optional `--focus` objective and fine-tune `<next_action>` in the 3-second review panel with live token-savings telemetry.
 - **ML Negative-Metric Guard**: Automatically flags metric regressions and `NaN`/`Inf` divergence alongside failed commands so the next agent never repeats dead ends.
 - **100% Local & Private**: Code, diffs, and transcripts never leave your machine. Secret values are scrubbed automatically before forming the capsule.
-- **Pro subscription with a 7-day free trial**: every feature needs Pro, ¥3.9 / month in mainland China (WeChat Pay) or $19.9 / year elsewhere (card), renewing automatically. First-time subscribers sign the WeChat auto-renewal contract or enter a card, nothing is charged that day, and the first charge comes 7 days later. Cancel during the trial and you pay nothing; cancel any time later and access lasts to the end of the paid period.
+- **5 free handoffs, then one-time lifetime Pro with 7-day full refund**: pulling a session in one repository is one use (again within two hours is the same use; previews never count), and no sign-in is needed. After that, Pro is ¥19.9 lifetime in mainland China (WeChat Pay, 7-day full refund) or $5 lifetime elsewhere (card, 7-day full refund), with no recurring subscription.
 
 ## Links
 
@@ -109,12 +109,8 @@ WarmPass pulls that exact `sessionId` with your new `focus`, distilling locked d
 - Issues & Support: https://github.com/gifts1912/WarmPass/issues
 - Privacy Policy: https://zhiyuanv.com/software.html#warmpass-privacy
 
----
+## Companion Local-First Tools
 
-## More Local-First Tools by Zhiyuan Vision
-
-- **[AI Notes, Memo & Second Brain · NoteRecall](https://www.zhiyuanv.com/en/noterecall.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/NoteRecall)) — Native macOS, Windows & Linux desktop app + local `stdio` MCP server. Keep plain-text Markdown notes in `~/NoteRecall` and your own LLM API keys strictly in `~/.noterecall` (zero cloud upload, GDPR / UK-GDPR / PIPEDA / PDPA friendly), with confirm-before-filing capture, per-item TODO progress, and character-verified date-cited Q&A (`brew install --cask gifts1912/tap/noterecall`).
-- **[Inkmap](https://www.zhiyuanv.com/en/inkmap.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/InkMap)) — Two-way editable Markdown mind map, logic chart & Mermaid visual canvas.
-- **[ClaimDiff](https://www.zhiyuanv.com/en/claimdiff.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/ClaimDiff)) — Feature-grouped AI git diff verification & split-commit studio.
-- **[WarmPass](https://www.zhiyuanv.com/en/warmpass.html?utm_source=github_crosspromo)** ([GitHub](https://github.com/gifts1912/WarmPass)) — Cross-agent (<1,500-token) live coding session handoff across Cursor, Claude Code, Codex & Antigravity.
-
+- [**NoteRecall**](https://zhiyuanv.com/noterecall.html?from=warmpass_readme) — Local AI notes, memo & second brain: save session conclusions from Cursor, Claude Code & Codex into one SQLite/Markdown vault and ask with verbatim date-verified citations.
+- [**ClaimDiff**](https://zhiyuanv.com/claimdiff.html?from=warmpass_readme) — Verify AI coding claims against real `git diff` hunks before merging.
+- [**Inkmap**](https://zhiyuanv.com/inkmap.html?from=warmpass_readme) — Interactive two-way Markdown mind map (`Markmap`) & Mermaid flowchart editor.

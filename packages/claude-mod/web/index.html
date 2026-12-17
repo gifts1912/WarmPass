@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WarmPass — 3 秒热接力审阅台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header id="bar" class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <strong>WarmPass</strong>
+      <span id="host-badge" class="badge badge-muted" data-wp-text="detecting">侦测中...</span>
+      <span id="branch-badge" class="badge badge-outline">main</span>
+      <span id="savings-badge" class="badge badge-success hidden"></span>
+      <span id="anchor-badge" class="badge badge-accent hidden"></span>
+    </div>
+    <div class="bar-right">
+      <div class="mode-switch" role="group" aria-label="胶囊模式切换" data-wp-aria="modeAria">
+        <button id="mode-eng" type="button" class="mode-btn active" data-mode="software_eng" data-wp-text="modeEng">软件工程</button>
+        <button id="mode-ml" type="button" class="mode-btn" data-mode="research_ml" data-wp-text="modeMl">算法科研</button>
+      </div>
+      <div id="account-slot" class="account-slot"></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="toolbar-card">
+      <div class="repo-input-row">
+        <label for="repo-input" data-wp-text="repoLabel">工作区路径</label>
+        <input id="repo-input" type="text" placeholder="/path/to/git/repo" />
+        <button id="btn-peek" type="button" class="btn btn-secondary" data-wp-text="peekBtn">扫描现场</button>
+        <button id="btn-pull" type="button" class="btn btn-primary" data-wp-text="pullBtn">本机蒸馏胶囊</button>
+      </div>
+      <div id="session-picker-row" class="repo-input-row session-picker-row hidden">
+        <label for="session-select" data-wp-text="sessionLabel">并行会话源</label>
+        <select id="session-select" aria-label="选择要接力的并行会话" data-wp-aria="sessionAria"></select>
+      </div>
+      <div class="repo-input-row focus-input-row">
+        <label for="focus-input" data-wp-text="focusLabel">下一棒焦点</label>
+        <input id="focus-input" type="text" maxlength="240" data-wp-placeholder="focusPlaceholder" placeholder="可选：输入下一棒定向目标（如：改用梯度累积跑完消融 / 只修登录超时单测）" />
+      </div>
+      <p id="peek-banner" class="peek-banner" data-wp-text="peekLoading">正在读取同仓库最近活跃的跨平台会话...</p>
+      <div id="degraded-banner" class="degraded-banner hidden"></div>
+
+      <details id="howto-panel" class="howto-panel">
+        <summary data-wp-text="howtoSummary">多窗口并行怎么选？两步精确点名接力教程（点击复制对话口令）</summary>
+        <div class="howto-steps">
+          <div class="howto-step">
+            <div class="howto-step-head">
+              <span class="badge badge-accent" data-wp-text="howtoStep1Badge">第 1 步 · 先列候选</span>
+              <button id="btn-copy-step1" type="button" class="btn btn-secondary btn-xs" data-wp-text="copyPromptBtn">复制口令</button>
+            </div>
+            <code id="howto-step1-cmd" class="howto-code"></code>
+            <p class="hint howto-desc" data-wp-text="howtoStep1Desc">在新工具对话框发送这句，AI 会列出同仓库所有并行会话的编号卡片（宿主 · 时间 · 标题 · 修改目录 · #短ID）。</p>
+          </div>
+          <div class="howto-step">
+            <div class="howto-step-head">
+              <span class="badge badge-success" data-wp-text="howtoStep2Badge">第 2 步 · 点名继续</span>
+              <button id="btn-copy-step2" type="button" class="btn btn-secondary btn-xs" data-wp-text="copyPromptBtn">复制口令</button>
+            </div>
+            <code id="howto-step2-cmd" class="howto-code"></code>
+            <p class="hint howto-desc" data-wp-text="howtoStep2Desc">切换上方「并行会话源」或输入「下一棒焦点」会自动预填真实 #短ID，回复给 AI 即可锁定该会话精准拉取。</p>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="capsule-view" class="capsule-grid hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 data-wp-text="goalHeading">当前子目标与已锁约束</h2>
+          <span id="tier-badge" class="badge badge-outline">P3</span>
+        </div>
+        <p id="goal-now" class="goal-text"></p>
+        <h3 data-wp-text="decisionsHeading">已拍板约束（不可回退 · 跨跳自动继承）</h3>
+        <ul id="decisions-list" class="clean-list"></ul>
+        <h3 data-wp-text="nextActionHeading">下一棒首步指令（可直接微调草稿）</h3>
+        <input id="next-action-input" class="draft-input" type="text" maxlength="320" data-wp-placeholder="nextActionPlaceholder" placeholder="给新智能体的首步可执行指令" />
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 data-wp-text="deadEndsHeading">防毒勾选：死胡同与失败尝试</h2>
+          <span class="hint" data-wp-text="deadEndsHint">取消勾选旧模型走偏项，阻断幻觉传染</span>
+        </div>
+        <div id="dead-ends-list" class="dead-ends-list"></div>
+      </div>
+
+      <div id="research-card" class="card hidden">
+        <div class="card-header">
+          <h2 data-wp-text="researchHeading">算法科研扩展（Research ML）</h2>
+          <span class="badge badge-accent" data-wp-text="researchBadge">负向指标自动证伪</span>
+        </div>
+        <dl class="kv-grid">
+          <dt data-wp-text="rxHypothesis">实验假设</dt>
+          <dd id="rx-hypothesis">-</dd>
+          <dt data-wp-text="rxBaseline">最优基线</dt>
+          <dd id="rx-baseline">-</dd>
+          <dt data-wp-text="rxDelta">最新对比</dt>
+          <dd id="rx-delta">-</dd>
+        </dl>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 data-wp-text="dirtyHeading">工作区脏文件与末尾报错</h2>
+          <span id="dirty-count-badge" class="badge badge-outline">0 文件</span>
+        </div>
+        <ul id="dirty-files-list" class="clean-list mono"></ul>
+        <pre id="failed-cmd-box" class="error-pre hidden"></pre>
+      </div>
+
+      <div class="card full-width">
+        <div class="card-header">
+          <h2 data-wp-text="previewHeading">首轮热注入预览（&lt;warmpass_handoff&gt;）</h2>
+          <div class="inject-actions">
+            <span id="char-budget" class="hint"></span>
+            <button id="btn-inject" type="button" class="btn btn-primary" data-wp-text="injectBtn">复制并注入新会话</button>
+          </div>
+        </div>
+        <textarea id="handoff-output" rows="12" readonly></textarea>
+      </div>
+    </section>
+
+    <details class="settings-panel">
+      <summary data-wp-text="settingsSummary">本机蒸馏模型通道设置（P1 宿主免配 / P2 BYOK / Ollama）</summary>
+      <form id="llm-form" class="llm-form">
+        <label>
+          <span data-wp-text="llmProvider">通道类型</span>
+          <select id="llm-provider">
+            <option value="host" data-wp-text="llmHost">P1: 复用当前宿主订阅模型 / P3 离线规则兜底</option>
+            <option value="byok" data-wp-text="llmByok">P2: 自配 OpenAI 兼容端点（DeepSeek / BYOK）</option>
+            <option value="ollama" data-wp-text="llmOllama">P2: 本机 Ollama（127.0.0.1:11434）</option>
+          </select>
+        </label>
+        <label>
+          <span data-wp-text="llmBaseUrl">Base URL（可选）</span>
+          <input id="llm-base-url" type="text" data-wp-placeholder="llmBaseUrlPlaceholder" placeholder="https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1" />
+        </label>
+        <label>
+          <span data-wp-text="llmModel">模型名称（可选）</span>
+          <input id="llm-model" type="text" placeholder="deepseek-chat / qwen2.5-coder:7b" />
+        </label>
+        <label>
+          <span data-wp-text="llmApiKey">API Key（仅存本机 0600 权限文件）</span>
+          <input id="llm-api-key" type="password" autocomplete="off" data-wp-placeholder="llmApiKeyPlaceholder" placeholder="留空则保持已保存密钥不变" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-secondary" data-wp-text="llmSave">保存本机通道配置</button>
+          <span id="llm-save-status" class="hint"></span>
+        </div>
+      </form>
+    </details>
+
+    <div id="promo-slot"></div>
+  </main>
+
+  <div id="toast" hidden></div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
