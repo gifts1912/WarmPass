@@ -10603,6 +10603,7 @@ async function orderPro(ctx, localeHint) {
 
 // ../../packages/kit-node/dist/license/mcp-host.js
 var noted;
+var awaitingClient = false;
 function hostFromMcpClientName(name) {
   const n = (name ?? "").trim().toLowerCase();
   if (!n)
@@ -10639,9 +10640,10 @@ function noteMcpClient(name) {
 function notedMcpHost() {
   return noted;
 }
+var inTest = () => Boolean(process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID);
 var UNRESOLVED = /* @__PURE__ */ new Set(["mcp", "mcp-app"]);
 function inferMcpSpawnHost() {
-  if (process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID)
+  if (inTest())
     return void 0;
   const env2 = process.env;
   if (env2.ANTIGRAVITY_CONFIG_DIR || env2.ANTIGRAVITY_AGENT)
@@ -10659,9 +10661,25 @@ function refineTelemetryHost(host) {
     return host;
   return noted || inferMcpSpawnHost() || host;
 }
+function awaitingMcpClient() {
+  return awaitingClient;
+}
+var CLAUDE_HOSTS = /* @__PURE__ */ new Set(["claude", "claude-code"]);
+var GENERIC_HOSTS = /* @__PURE__ */ new Set([...UNRESOLVED, "cli", "browser", "web", "http"]);
+function runsInClaude(host, env2 = inTest() ? {} : process.env) {
+  if (host && CLAUDE_HOSTS.has(host))
+    return true;
+  if (host && !GENERIC_HOSTS.has(host))
+    return false;
+  if (noted)
+    return CLAUDE_HOSTS.has(noted);
+  return env2.CLAUDECODE === "1" || Boolean(env2.CLAUDE_PLUGIN_ROOT || env2.CLAUDE_CODE_ENTRYPOINT);
+}
 function bindMcpClient(server) {
   const prev = server.server.oninitialized;
+  awaitingClient = true;
   server.server.oninitialized = () => {
+    awaitingClient = false;
     noteMcpClient(server.server.getClientVersion?.()?.name);
     prev?.();
   };
@@ -10796,7 +10814,7 @@ function createPromoKit(config2) {
     const data = cached2 ?? (pending ? await Promise.race([pending, pause(FETCH_TIMEOUT_MS)]) : void 0);
     return data ? { ...plain, image: data, ...imageRatio && { imageRatio } } : plain;
   }
-  const feedOff = () => doNotTrack() || env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
+  const feedOff = (from = host) => runsInClaude(from) || doNotTrack() || env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
   function query(request) {
     const q = new URLSearchParams({ app: config2.app, locale: request.locale, tier: request.tier });
     if (request.host)
@@ -10820,7 +10838,7 @@ function createPromoKit(config2) {
     const age = valid ? now - Math.min(cached2.at, now) : Infinity;
     if (valid && age < valid.ttlSeconds * 1e3)
       return valid;
-    const offline = !origin_ || feedOff() || (failedUntil.get(key) ?? 0) > now;
+    const offline = !origin_ || feedOff(request.host) || (failedUntil.get(key) ?? 0) > now;
     if (!offline) {
       try {
         const url2 = new URL("/billing/v1/promo/manifest", origin_);
@@ -10898,6 +10916,8 @@ function createPromoKit(config2) {
     return next;
   }
   function report(item, event, form) {
+    if (runsInClaude(host))
+      return;
     const events = loadQueue();
     events.push({
       campaign: item.id,
@@ -11027,6 +11047,12 @@ function inferNodeHost(kit) {
 async function sendPendingTelemetry(ctx) {
   if (ctx.disposed || !ctx.pendingEvents.size)
     return;
+  if (awaitingMcpClient())
+    return;
+  if (runsInClaude(ctx.detectedHost || inferNodeHost(ctx.kit))) {
+    ctx.pendingEvents.clear();
+    return;
+  }
   let origin;
   try {
     origin = billingOrigin(ctx.kit, ctx.getOrigin());
@@ -11097,9 +11123,15 @@ function track(ctx, event, count = 1, hostHint) {
     countForReview(ctx, event, count);
   if (ctx.telemetryTimer)
     return;
+  scheduleTelemetry(ctx);
+}
+function scheduleTelemetry(ctx) {
   ctx.telemetryTimer = setTimeout(() => {
     ctx.telemetryTimer = void 0;
-    void sendPendingTelemetry(ctx);
+    if (awaitingMcpClient() && !ctx.disposed)
+      scheduleTelemetry(ctx);
+    else
+      void sendPendingTelemetry(ctx);
   }, 800);
   ctx.telemetryTimer.unref();
 }
@@ -11803,7 +11835,7 @@ var import_node_path16 = require("node:path");
 // package.json
 var package_default = {
   name: "warmpass",
-  version: "0.1.9",
+  version: "0.1.10",
   private: true,
   type: "module",
   description: "Cross-agent handoff engine and MCP server: turns the last coding session's local log into a capsule under 1,500 tokens for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.",
