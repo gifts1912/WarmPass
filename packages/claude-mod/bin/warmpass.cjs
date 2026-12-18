@@ -8390,7 +8390,8 @@ var PROMO_FLOORS = {
   popupIntervalDays: 1,
   inlineIntervalDays: 0.5,
   maxPerSession: 1,
-  maxPerWeek: 3
+  maxPerWeek: 3,
+  viewDelaySeconds: 5
 };
 var PROMO_RULES = {
   minCompletedReviews: 3,
@@ -8398,9 +8399,11 @@ var PROMO_RULES = {
   inlineIntervalDays: 1,
   maxPerSession: 1,
   maxPerWeek: 2,
+  viewDelaySeconds: 5,
   quietDaysAfterInstall: 1,
   maxShowsPerItem: 3
 };
+var REFERRAL_DAYS = 30;
 function emptyPromoState() {
   return { lastShown: {}, items: {} };
 }
@@ -8428,6 +8431,26 @@ function readPromoState(raw) {
         (state.apps ??= {})[app] = true;
     }
   }
+  if (record2.used && typeof record2.used === "object") {
+    for (const [app, at] of Object.entries(record2.used)) {
+      if (APP.test(app) && finite(at) && at > 0)
+        (state.used ??= {})[app] = at;
+    }
+  }
+  if (record2.referrals && typeof record2.referrals === "object") {
+    for (const [app, value] of Object.entries(record2.referrals)) {
+      const r = value;
+      if (!APP.test(app) || !r || typeof r !== "object" || typeof r.campaign !== "string" || !ID.test(r.campaign) || !finite(r.at))
+        continue;
+      (state.referrals ??= {})[app] = {
+        campaign: r.campaign,
+        at: r.at,
+        ...finite(r.version) && { version: r.version },
+        ...typeof r.variant === "string" && TOKEN.test(r.variant) && { variant: r.variant },
+        ...typeof r.from === "string" && APP.test(r.from) && { from: r.from }
+      };
+    }
+  }
   if (Array.isArray(record2.recent)) {
     const recent = record2.recent.filter(finite).slice(-RECENT_KEEP);
     if (recent.length)
@@ -8450,7 +8473,8 @@ function readPromoState(raw) {
         ...finite(v.lastShown) && { lastShown: v.lastShown },
         ...v.clicked === true && { clicked: true },
         ...v.dismissed === true && { dismissed: true },
-        ...finite(v.dismissedAt) && { dismissedAt: v.dismissedAt }
+        ...finite(v.dismissedAt) && { dismissedAt: v.dismissedAt },
+        ...finite(v.dismissals) && v.dismissals > 0 && { dismissals: Math.floor(v.dismissals) }
       };
     }
   }
@@ -8492,6 +8516,8 @@ function sanitizeAudience(raw) {
     out.minCompleted = Math.floor(a.minCompleted);
   if (inRange(a.sinceInstallDays, 0, 3650))
     out.sinceInstallDays = a.sinceInstallDays;
+  if (inRange(a.minUseDays, 0, 3650) && a.minUseDays > 0)
+    out.minUseDays = a.minUseDays;
   const excluded = list(a.excludeInstalled, (v) => APP.test(v), 16);
   if (excluded)
     out.excludeInstalled = excluded;
@@ -8508,6 +8534,8 @@ function sanitizeFrequency(raw) {
     out.minIntervalDays = f.minIntervalDays;
   if (inRange(f.cooldownAfterDismissDays, 0, 3650))
     out.cooldownAfterDismissDays = f.cooldownAfterDismissDays;
+  if (inRange(f.maxDismissals, 1, 10))
+    out.maxDismissals = Math.floor(f.maxDismissals);
   if (typeof f.retireOnClick === "boolean")
     out.retireOnClick = f.retireOnClick;
   return Object.keys(out).length ? out : void 0;
@@ -8614,6 +8642,13 @@ function mergePromoRules(raw, base = PROMO_RULES) {
   const r = raw;
   const num = (value, fallback, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
   const interval = r.popupIntervalDays;
+  const byTier = r.maxPerWeekByTier;
+  const weekByTier = { ...base.maxPerWeekByTier };
+  for (const tier of ["trial", "pro"]) {
+    const n = byTier?.[tier];
+    if (finite(n) && n >= 0 && n <= PROMO_FLOORS.maxPerWeek)
+      weekByTier[tier] = Math.floor(n);
+  }
   return {
     minCompletedReviews: Math.floor(num(r.minCompletedReviews, base.minCompletedReviews, 0, 1e3)),
     popupIntervalDays: {
@@ -8624,6 +8659,8 @@ function mergePromoRules(raw, base = PROMO_RULES) {
     inlineIntervalDays: num(r.inlineIntervalDays, base.inlineIntervalDays, PROMO_FLOORS.inlineIntervalDays, 3650),
     maxPerSession: Math.floor(num(r.maxPerSession, base.maxPerSession, 0, PROMO_FLOORS.maxPerSession)),
     maxPerWeek: Math.floor(num(r.maxPerWeek, base.maxPerWeek, 0, PROMO_FLOORS.maxPerWeek)),
+    ...Object.keys(weekByTier).length && { maxPerWeekByTier: weekByTier },
+    viewDelaySeconds: Math.floor(num(r.viewDelaySeconds, base.viewDelaySeconds, PROMO_FLOORS.viewDelaySeconds, 120)),
     quietDaysAfterInstall: num(r.quietDaysAfterInstall, base.quietDaysAfterInstall, 0, 3650),
     maxShowsPerItem: Math.floor(num(r.maxShowsPerItem, base.maxShowsPerItem, 1, 20))
   };
@@ -8692,6 +8729,9 @@ function eligible(item, pick2) {
   const sinceInstall = item.audience?.sinceInstallDays;
   if (sinceInstall && state.firstSeen !== void 0 && now - Math.min(state.firstSeen, now) < sinceInstall * DAY_MS)
     return false;
+  const useDays = item.audience?.minUseDays;
+  if (useDays && (pick2.selfFirstSeen === void 0 || now - Math.min(pick2.selfFirstSeen, now) < useDays * DAY_MS))
+    return false;
   const seen = state.items[item.id];
   const f = item.frequency;
   if (seen?.clicked && f?.retireOnClick !== false)
@@ -8699,6 +8739,8 @@ function eligible(item, pick2) {
   if (seen?.dismissed) {
     const cooldown = f?.cooldownAfterDismissDays;
     if (!cooldown || seen.dismissedAt === void 0 || now - Math.min(seen.dismissedAt, now) < cooldown * DAY_MS)
+      return false;
+    if (f?.maxDismissals && (seen.dismissals ?? 1) >= f.maxDismissals)
       return false;
   }
   if ((seen?.shows ?? 0) >= (f?.maxShows ?? item.maxShows ?? rules.maxShowsPerItem))
@@ -8725,7 +8767,7 @@ function pickPromoDecision(pick2) {
   if (state.firstSeen !== void 0 && now - Math.min(state.firstSeen, now) < rules.quietDaysAfterInstall * DAY_MS)
     return {};
   const week = (state.recent ?? []).filter((at) => now - Math.min(at, now) < 7 * DAY_MS).length;
-  if (week >= rules.maxPerWeek)
+  if (week >= (rules.maxPerWeekByTier?.[pick2.tier] ?? rules.maxPerWeek))
     return {};
   const intervalDays = pick2.form === "popup" ? rules.popupIntervalDays[pick2.tier] : rules.inlineIntervalDays;
   const last = state.lastShown[pick2.form];
@@ -8766,18 +8808,40 @@ function applyPromoEvent(state, id, event, form, now, app) {
     case "clicked":
       return { ...state, items: { ...state.items, [id]: { ...seen, clicked: true } } };
     case "dismissed":
-      return { ...state, items: { ...state.items, [id]: { ...seen, dismissed: true, dismissedAt: now } } };
+      return { ...state, items: { ...state.items, [id]: closed(seen, now) } };
+    // An older page's "no more recommendations" silences the product it was shown for: they are not turned off at once.
     case "dismissed_app":
+    case "opted_out":
       return {
         ...state,
         ...app && APP.test(app) && { apps: { ...state.apps, [app]: true } },
-        items: { ...state.items, [id]: { ...seen, dismissed: true, dismissedAt: now } }
+        items: { ...state.items, [id]: closed(seen, now) }
       };
-    case "opted_out":
-      return { ...state, disabled: true };
     default:
       return state;
   }
+}
+function closed(seen, now) {
+  return { ...seen, dismissed: true, dismissedAt: now, dismissals: (seen.dismissals ?? (seen.dismissed ? 1 : 0)) + 1 };
+}
+function notePromoReferral(state, app, referral) {
+  if (!APP.test(app) || !ID.test(referral.campaign) || state.used?.[app] !== void 0)
+    return state;
+  return { ...state, referrals: { ...state.referrals, [app]: referral } };
+}
+function notePromoUse(state, app, now) {
+  if (!APP.test(app) || state.used?.[app] !== void 0)
+    return { state };
+  const { [app]: referral, ...rest } = state.referrals ?? {};
+  const next = { ...state, used: { ...state.used, [app]: now } };
+  if (referral) {
+    if (Object.keys(rest).length)
+      next.referrals = rest;
+    else
+      delete next.referrals;
+  }
+  const fresh = referral && referral.at <= now && now - referral.at < REFERRAL_DAYS * DAY_MS;
+  return { state: next, ...fresh && { referral } };
 }
 
 // ../../packages/kit-core/dist/products.generated.js
@@ -10762,11 +10826,24 @@ function createPromoKit(config2) {
   };
   const writeState = (state) => writeJson(stateFile(), state);
   const readState = () => {
-    const state = readPromoState(readJson2(stateFile()));
+    let state = readPromoState(readJson2(stateFile()));
+    const now = Date.now();
+    let changed = false;
     if (state.firstSeen === void 0) {
-      state.firstSeen = Date.now();
-      writeState(state);
+      state.firstSeen = now;
+      changed = true;
     }
+    if (state.used?.[config2.app] === void 0) {
+      const noted2 = notePromoUse(state, config2.app, now);
+      state = noted2.state;
+      changed = true;
+      const r = noted2.referral;
+      if (r) {
+        report({ id: r.campaign, app: config2.app, title: "", body: "", url: "", ...r.version !== void 0 && { version: r.version }, ...r.variant && { variant: r.variant } }, "installed");
+      }
+    }
+    if (changed)
+      writeState(state);
     return state;
   };
   const isInstalled = (app) => {
@@ -10935,7 +11012,7 @@ function createPromoKit(config2) {
       ...item.variant && { variant: item.variant },
       event,
       ...item.placement && { placement: item.placement },
-      form
+      ...form && { form }
     });
     if (events.length > MAX_QUEUE)
       events.splice(0, events.length - MAX_QUEUE);
@@ -10957,12 +11034,25 @@ function createPromoKit(config2) {
     const file2 = env2("PROMO_MANIFEST_FILE");
     return file2 ? parsePromoManifest(readJson2(file2)) : manifest(request, request.origin);
   }
+  const met = (request) => {
+    origin = request.origin ?? origin;
+    host = request.host ?? host;
+    tier = request.tier;
+    if (loadQueue().length)
+      scheduleReport();
+  };
   return {
+    async rules(request) {
+      try {
+        met(request);
+        return (await current({ ...request, completed: 0 }))?.rules ?? PROMO_RULES;
+      } catch {
+        return PROMO_RULES;
+      }
+    },
     async tools(request) {
       try {
-        origin = request.origin ?? origin;
-        host = request.host ?? host;
-        tier = request.tier;
+        met(request);
         const state = readState();
         if (state.disabled)
           return [];
@@ -10977,9 +11067,7 @@ function createPromoKit(config2) {
     },
     async next(request) {
       try {
-        origin = request.origin ?? origin;
-        host = request.host ?? host;
-        tier = request.tier;
+        met(request);
         const state = readState();
         if (state.disabled)
           return void 0;
@@ -11007,6 +11095,7 @@ function createPromoKit(config2) {
           completed: debug ? 1e6 : request.completed,
           shownThisSession,
           self: config2.app,
+          selfFirstSeen: debug ? 0 : state.used?.[config2.app],
           isInstalled: debug ? () => false : isInstalled,
           installId: install2(),
           now: Date.now()
@@ -11028,16 +11117,29 @@ function createPromoKit(config2) {
       if (event === "shown")
         shownThisSession++;
       const known = picked.get(id);
-      writeState(applyPromoEvent(readState(), id, event, form, Date.now(), known?.item.app));
+      const now = Date.now();
+      let state = applyPromoEvent(readState(), id, event, form, now, known?.item.app);
+      if (event === "clicked" && known) {
+        const { item } = known;
+        state = notePromoReferral(state, item.app, {
+          campaign: item.id,
+          at: now,
+          from: config2.app,
+          ...item.version !== void 0 && { version: item.version },
+          ...item.variant && { variant: item.variant }
+        });
+      }
+      writeState(state);
       if (known)
         report(known.item, event, form);
       if (event === "shown" || event === "clicked" || event === "dismissed")
         config2.track?.(`promo_${event}`);
     },
     setDisabled(disabled) {
-      const state = readState();
-      const { disabled: _was, ...rest } = state;
-      writeState(disabled ? { ...rest, disabled: true } : rest);
+      if (disabled)
+        return;
+      const { disabled: _was, ...rest } = readState();
+      writeState(rest);
     },
     disabled: () => readPromoState(readJson2(stateFile())).disabled === true,
     flush
@@ -11880,7 +11982,7 @@ var import_node_path16 = require("node:path");
 // package.json
 var package_default = {
   name: "warmpass",
-  version: "0.1.11",
+  version: "0.1.12",
   private: true,
   type: "module",
   description: "Cross-agent handoff engine and MCP server: turns the last coding session's local log into a capsule under 1,500 tokens for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.",
@@ -18511,11 +18613,11 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
 
 // node_modules/zod/v4/core/doc.js
 var Doc = class {
-  constructor(args = [], closed = {}) {
+  constructor(args = [], closed2 = {}) {
     this.content = [];
     this.indent = 0;
     this.args = args;
-    this.closed = closed;
+    this.closed = closed2;
   }
   // the compiler catches a child's throw and keeps writing into this doc, so the indent has to unwind with it
   indented(fn) {

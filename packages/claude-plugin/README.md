@@ -4,4 +4,4 @@ AI chat history and session handoff across Cursor, Claude Code, Codex, DeepSeek 
 
 ## Documentation & Host Integrations
 
-This directory package provides the declarative WarmPass agent skill. For full documentation, review panel workflows, and IDE integrations, visit https://zhiyuanv.com/warmpass.html and https://github.com/gifts1912/WarmPass.
+This directory package provides the declarative WarmPass agent skill. For full documentation, review panel workflows, and IDE integrations, visit https://zhiyuanv.com/warmpass.html and https://github.com/gifts1912/ai-chat-history-resume-session-handoff-claude-code-codex-cursor-warmpass.

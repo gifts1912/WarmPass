@@ -3,7 +3,7 @@
   "name": "com.zhiyuanv/warmpass",
   "title": "AI Chat History & Session Handoff · WarmPass",
   "description": "AI chat history, session handoff & resume across Claude Code, Codex, Cursor. Local.",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "websiteUrl": "https://zhiyuanv.com/warmpass.html",
   "icons": [
     {
@@ -12,14 +12,14 @@
     }
   ],
   "repository": {
-    "url": "https://github.com/gifts1912/WarmPass",
+    "url": "https://github.com/gifts1912/ai-chat-history-resume-session-handoff-claude-code-codex-cursor-warmpass",
     "source": "github"
   },
   "packages": [
     {
       "registryType": "npm",
       "identifier": "warmpass-mcp",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "transport": {
         "type": "stdio"
       },

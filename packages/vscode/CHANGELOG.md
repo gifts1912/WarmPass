@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.12 (2026-12-18)
+
+- DeepSeek Harness: after you copy a handoff, WarmPass may ask once whether you want to star it on GitHub, and once more later if you chose "Later". Nothing is asked again after that.
+- The public repository is now `gifts1912/ai-chat-history-resume-session-handoff-claude-code-codex-cursor-warmpass`; old links redirect.
+
 ## 0.1.11 (2026-12-17)
 
 - Fixed: in VS Code, links in the panel (the website, buying, other tools) did nothing. They now open in your browser after VS Code asks once.

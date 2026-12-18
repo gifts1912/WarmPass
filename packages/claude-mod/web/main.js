@@ -2334,14 +2334,14 @@
       "reviewBannerGood": "\u{1F44D} \u5F88\u68D2\uFF0C\u53BB\u597D\u8BC4",
       "reviewBannerFeedback": "\u{1F4AC} \u6709\u69FD\u70B9 / \u63D0\u5EFA\u8BAE",
       "bindEmailBtn": "\u7ED1\u5B9A\u8DE8\u7AEF\u540C\u6B65\u90AE\u7BB1\uFF08\u9632\u6362\u673A\u4E22\u5931\uFF09",
-      "bindEmailBadge": "\u5FAE\u4FE1\u514D\u767B\u5DF2\u6FC0\u6D3B",
+      "bindEmailBadge": "Pro \u5DF2\u6FC0\u6D3B \xB7 \u7A7A\u95F2\u65F6\u8BF7\u7ED1\u5B9A\u90AE\u7BB1",
       "bindEmailTitle": "\u7ED1\u5B9A\u8DE8\u7AEF\u540C\u6B65\u90AE\u7BB1",
-      "bindEmailSub": "\u9A8C\u8BC1\u540E\uFF0C\u5F53\u524D\u5FAE\u4FE1\u5F00\u901A\u7684 Pro \u6743\u76CA\u5C06\u5173\u8054\u81F3\u8BE5\u90AE\u7BB1\uFF0C\u6362\u7535\u8111\u6216\u591A\u7AEF\u53EF\u4E00\u952E\u6062\u590D",
+      "bindEmailSub": "\u9A8C\u8BC1\u540E\uFF0C\u5F53\u524D\u5DF2\u5F00\u901A\u7684 Pro \u6743\u76CA\u5C06\u5173\u8054\u81F3\u8BE5\u90AE\u7BB1\uFF0C\u6362\u7535\u8111\u6216\u591A\u7AEF\u53EF\u4E00\u952E\u6062\u590D",
       "bindEmailSubmit": "\u9A8C\u8BC1\u5E76\u7ED1\u5B9A\u90AE\u7BB1",
       "bindEmailUnlockedToast": "\u2713 %APP% Pro \u5DF2\u89E3\u9501\uFF01\u5EFA\u8BAE\u987A\u624B\u7ED1\u5B9A\u90AE\u7BB1\u4EE5\u4FBF\u591A\u53F0\u7535\u8111\u540C\u6B65",
       "bindEmailPlanNote": " \xB7 \u5EFA\u8BAE\u7ED1\u5B9A\u90AE\u7BB1\u4EE5\u4FBF\u6362\u7535\u8111\u540C\u6B65",
       "signOutUnboundConfirm": "\u672A\u7ED1\u90AE\u7BB1\uFF0C\u518D\u70B9\u786E\u8BA4\u9000\u51FA",
-      "signOutUnboundWarn": "\u5F53\u524D\u5FAE\u4FE1\u5F00\u901A\u7684 Pro \u5C1A\u672A\u7ED1\u5B9A\u8DE8\u7AEF\u90AE\u7BB1\uFF0C\u9000\u51FA\u540E\u672C\u673A\u9700\u51ED\u5FAE\u4FE1\u8D26\u5355\u8BE6\u60C5\u4E2D\u7684\u4EA4\u6613\u5355\u53F7\uFF0842000...\uFF09\u627E\u56DE\uFF1B\u5EFA\u8BAE\u5148\u70B9\u4E0A\u65B9\u300C\u7ED1\u5B9A\u8DE8\u7AEF\u540C\u6B65\u90AE\u7BB1\u300D\u3002",
+      "signOutUnboundWarn": "\u8BF7\u5148\u7ED1\u5B9A\u90AE\u7BB1\uFF0C\u518D\u9000\u51FA\uFF0C\u540E\u7EED\u4F7F\u7528\u90AE\u7BB1\u767B\u5F55\u3002",
       "wechatTxToggle": "\u672A\u7ED1\u90AE\u7BB1\uFF1F\u51ED\u5FAE\u4FE1\u652F\u4ED8\u8D26\u5355\u5355\u53F7\u627E\u56DE \u203A",
       "wechatTxToggleHide": "\u6536\u8D77\u5FAE\u4FE1\u652F\u4ED8\u5355\u53F7\u627E\u56DE",
       "wechatTxLabel": "\u5FAE\u4FE1\u652F\u4ED8\u4EA4\u6613\u5355\u53F7\uFF08\u5FAE\u4FE1 \u2192 \u6211 \u2192 \u670D\u52A1 \u2192 \u94B1\u5305 \u2192 \u8D26\u5355\u8BE6\u60C5\u4E2D 42000 \u5F00\u5934\u5355\u53F7\uFF09",
@@ -2517,14 +2517,14 @@
       "reviewBannerGood": "\u{1F44D} Love it, rate 5\u2605",
       "reviewBannerFeedback": "\u{1F4AC} Share feedback",
       "bindEmailBtn": "Link email for cross-device sync",
-      "bindEmailBadge": "WeChat Pro active",
+      "bindEmailBadge": "Pro active \xB7 link email later",
       "bindEmailTitle": "Link email for cross-device sync",
       "bindEmailSub": "Link your email so you can restore Pro on other computers anytime",
       "bindEmailSubmit": "Verify & Link Email",
       "bindEmailUnlockedToast": "\u2713 %APP% Pro unlocked! Link an email anytime to sync across devices",
       "bindEmailPlanNote": " \xB7 Link an email for multi-device sync",
       "signOutUnboundConfirm": "Unlinked \xB7 Click again to sign out",
-      "signOutUnboundWarn": "This WeChat Pro purchase has not linked an email yet. If you sign out now, you will need your 28-digit WeChat receipt ID (42000...) to restore access.",
+      "signOutUnboundWarn": "Link an email first, then sign out. You\u2019ll sign in with that email from now on.",
       "wechatTxToggle": "Paid via WeChat without email? Recover by transaction ID \u203A",
       "wechatTxToggleHide": "Hide WeChat transaction ID recovery",
       "wechatTxLabel": "WeChat Pay transaction ID (28-digit 42000... ID in your WeChat receipt)",
@@ -2663,7 +2663,7 @@
       proPriceTag: "%PRICE% / \u5E74",
       proSubtitle: "\u4E00\u6B21\u4ED8\u6B3E\u7528\u4E00\u5E74\uFF0C\u5230\u671F\u4E0D\u81EA\u52A8\u7EED\u8D39%REFUND_SUB%",
       proEndsOn: "\u6709\u6548\u671F\u81F3 {date} \xB7 \u5230\u671F\u4E0D\u81EA\u52A8\u7EED\u8D39",
-      bindEmailSub: "\u9A8C\u8BC1\u540E\uFF0C\u5F53\u524D\u5FAE\u4FE1\u5DF2\u8D2D\u7684 Pro \u5C06\u5173\u8054\u81F3\u8BE5\u90AE\u7BB1\uFF0C\u6362\u7535\u8111\u6216\u591A\u7AEF\u53EF\u4E00\u952E\u6062\u590D",
+      bindEmailSub: "\u9A8C\u8BC1\u540E\uFF0C\u5F53\u524D\u5DF2\u5F00\u901A\u7684 Pro \u5C06\u5173\u8054\u81F3\u8BE5\u90AE\u7BB1\uFF0C\u6362\u7535\u8111\u6216\u591A\u7AEF\u53EF\u4E00\u952E\u6062\u590D",
       bindEmailUnlockedToast: "\u2713 %APP% Pro \u5DF2\u89E3\u9501\uFF01\u5EFA\u8BAE\u987A\u624B\u7ED1\u5B9A\u90AE\u7BB1\u4EE5\u4FBF\u591A\u53F0\u7535\u8111\u540C\u6B65",
       wechatPayNote: "%PRICE% \u4E00\u5E74 \xB7 \u5230\u671F\u4E0D\u81EA\u52A8\u7EED\u8D39%REFUND_SUB%",
       wechatPayProduct: "%APP% Pro \u4E00\u5E74",
@@ -2818,6 +2818,7 @@
   }
 
   // ../../packages/kit-web/dist/promo.js
+  var dismissAppLabel = () => /^zh/i.test(document.documentElement.lang || navigator.language || "") ? "\u4E0D\u518D\u63A8\u8350\u8FD9\u4E2A\u4EA7\u54C1" : "Don't recommend this product";
   function el(tag, className, text) {
     const node = document.createElement(tag);
     node.className = className;
@@ -2888,15 +2889,9 @@
       });
       menu.append(button);
     };
-    if (labels.dismissApp) {
-      entry(labels.dismissApp, () => {
-        view.onEvent("dismissed_app");
-        view.onNever("app");
-      });
-    }
-    entry(labels.never, () => {
-      view.onEvent("opted_out");
-      view.onNever("all");
+    entry(labels.dismissApp || dismissAppLabel(), () => {
+      view.onEvent("dismissed_app");
+      view.onNever?.("app");
     });
     const setMenu = (open, focus = false) => {
       menuOpen = open;
@@ -3232,6 +3227,13 @@
     });
   }
 
+  // ../../packages/kit-web/dist/harness-star.js
+  var harnessSuccessMessage = (product) => `${product}:task-done`;
+  function reportHarnessSuccess(product) {
+    if (window.parent !== window)
+      window.parent.postMessage({ type: harnessSuccessMessage(product) }, "*");
+  }
+
   // web/page.ts
   var OWN_ACCOUNT_TEXT = {
     zh: {
@@ -3262,8 +3264,8 @@
   var FEATURES = ["handoff", "capsule", "review"];
   var PERKS = ["perk.handoff", "perk.capsule", "perk.review", "perk.cancel"];
   var PROMO_LABELS = {
-    zh: { sponsored: "\u63A8\u5E7F", cta: "\u4E86\u89E3\u4E00\u4E0B", close: "\u5173\u95ED", never: "\u5173\u95ED\u6240\u6709\u63A8\u8350", more: "\u66F4\u591A", dismissApp: "\u4E0D\u518D\u63A8\u8350\u8FD9\u4E2A\u4EA7\u54C1" },
-    en: { sponsored: "Promoted", cta: "Take a look", close: "Close", never: "Turn off all recommendations", more: "More", dismissApp: "Stop recommending this product" }
+    zh: { sponsored: "\u63A8\u5E7F", cta: "\u4E86\u89E3\u4E00\u4E0B", close: "\u5173\u95ED", more: "\u66F4\u591A", dismissApp: "\u4E0D\u518D\u63A8\u8350\u8FD9\u4E2A\u4EA7\u54C1" },
+    en: { sponsored: "Promoted", cta: "Take a look", close: "Close", more: "More", dismissApp: "Stop recommending this product" }
   };
   var PAGE_TEXT = {
     zh: {
@@ -3557,6 +3559,7 @@
       selectedHost: "",
       selectedSessionId: ""
     };
+    const inHarness = query.get("host") === "deepseek-harness";
     const repoInput = $2("#repo-input");
     const focusInput = document.querySelector("#focus-input");
     const nextActionInput = document.querySelector("#next-action-input");
@@ -3974,6 +3977,7 @@ ${capsule.workspace.lastFailedCmd.stderrTail}`;
       } catch {
         $2("#handoff-output").select();
       }
+      if (inHarness && !$2("#promo-slot").childElementCount) reportHarnessSuccess("warmpass");
       const button = $2("#btn-inject");
       const previous = button.textContent;
       button.textContent = t("copied");
