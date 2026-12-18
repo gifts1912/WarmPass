@@ -8679,6 +8679,8 @@ function eligible(item, pick2) {
     return false;
   if (item.placements && (!pick2.placement || !item.placements.includes(pick2.placement)))
     return false;
+  if (pick2.explicitPlacement && !item.placements)
+    return false;
   if (item.forms && !item.forms.includes(pick2.form))
     return false;
   if (item.startsAt && Date.parse(item.startsAt) > now)
@@ -8741,6 +8743,14 @@ function pickPromoDecision(pick2) {
   }
   return { item: withVariant(chosen, void 0, pick2.placement) };
 }
+var PROMO_TOOLS_PLACEMENT = "tools_menu";
+function pickPromoTools(pick2) {
+  const { state, now } = pick2;
+  if (state.disabled)
+    return [];
+  const apps = /* @__PURE__ */ new Set();
+  return pick2.items.filter((item) => item.placements?.includes(PROMO_TOOLS_PLACEMENT) && item.app !== pick2.self && !pick2.isInstalled(item.app) && !state.apps?.[item.app] && !(item.startsAt && Date.parse(item.startsAt) > now) && !(item.endsAt && Date.parse(item.endsAt) <= now)).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)).filter((item) => !apps.has(item.app) && apps.add(item.app)).slice(0, 5).map((item) => withVariant(item, void 0, PROMO_TOOLS_PLACEMENT));
+}
 function applyPromoEvent(state, id, event, form, now, app) {
   const seen = state.items[id] ?? { shows: 0 };
   switch (event) {
@@ -8784,7 +8794,7 @@ var GENERATED_PRODUCTS = [
   { id: "inkmap", name: "Inkmap", homeDir: ".inkmap" },
   { id: "invosift", name: "InvoSift", homeDir: ".invosift" },
   { id: "keepfix", name: "KeepFix", homeDir: ".keepfix" },
-  { id: "noterecall", name: "NoteRecall", homeDir: ".noterecall" },
+  { id: "noterecall", name: "NoteHandoff", homeDir: ".noterecall" },
   { id: "pactpulse", name: "PactPulse", homeDir: ".pactpulse" },
   { id: "payslice", name: "PaySlice", homeDir: ".payslice" },
   { id: "plaintone", name: "PlainTone", homeDir: ".plaintone" },
@@ -10943,7 +10953,28 @@ function createPromoKit(config2) {
     const id = env2("PROMO_PREVIEW");
     return id ? items.find((item) => item.id === id) : void 0;
   }
+  async function current(request) {
+    const file2 = env2("PROMO_MANIFEST_FILE");
+    return file2 ? parsePromoManifest(readJson2(file2)) : manifest(request, request.origin);
+  }
   return {
+    async tools(request) {
+      try {
+        origin = request.origin ?? origin;
+        host = request.host ?? host;
+        tier = request.tier;
+        const state = readState();
+        if (state.disabled)
+          return [];
+        const live = await current({ ...request, completed: 0 });
+        const items = pickPromoTools({ items: live?.items ?? [], state, self: config2.app, isInstalled, now: Date.now() }).map(withoutPicture);
+        for (const item of items)
+          picked.set(item.id, { item, form: request.form });
+        return items;
+      } catch {
+        return [];
+      }
+    },
     async next(request) {
       try {
         origin = request.origin ?? origin;
@@ -10953,8 +10984,7 @@ function createPromoKit(config2) {
         if (state.disabled)
           return void 0;
         const debug = env2("PROMO_DEBUG") === "1";
-        const manifestFile2 = env2("PROMO_MANIFEST_FILE");
-        const live = manifestFile2 ? parsePromoManifest(readJson2(manifestFile2)) : await manifest(request, request.origin);
+        const live = await current(request);
         const fallback = typeof config2.fallback === "function" ? config2.fallback(request.locale) : config2.fallback ?? [];
         const items = live ? live.items : sanitizePromoItems(fallback);
         const rules = live?.rules ?? PROMO_RULES;
@@ -10973,6 +11003,7 @@ function createPromoKit(config2) {
           form: request.form,
           tier: request.tier,
           placement: request.placement,
+          explicitPlacement: request.explicitPlacement,
           completed: debug ? 1e6 : request.completed,
           shownThisSession,
           self: config2.app,
@@ -11395,7 +11426,7 @@ var FEEDBACK_CATEGORIES = /* @__PURE__ */ new Set(["bug", "feature", "billing", 
 var PROMO_EVENTS = /* @__PURE__ */ new Set(["shown", "clicked", "dismissed", "dismissed_app", "opted_out"]);
 var GET_PATHS = /* @__PURE__ */ new Set(["state", "events", "feedback", "feedback-thread"]);
 var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "subscription-cancel", "refund-order", "track", "feedback", "feedback-reply", "review-open"]);
-var PROMO_PATHS = /* @__PURE__ */ new Set(["promo", "promo-event", "promo-off"]);
+var PROMO_PATHS = /* @__PURE__ */ new Set(["promo", "promo-tools", "promo-event", "promo-off"]);
 var Refusal = class extends Error {
   status;
   body;
@@ -11694,7 +11725,7 @@ data: ${JSON.stringify(shown)}
         if (promo.enabled && !await promo.enabled(binding, request))
           return { item: null };
         const state = await present(await binding.service.state(), binding, request);
-        if (!hasAccess(state))
+        if (!hasAccess(state) && !await promo.allowed?.(binding, request))
           return { item: null };
         const item = await promo.kit.next({
           form: binding.account === "restore" ? "inline" : formOf(body.form),
@@ -11706,6 +11737,20 @@ data: ${JSON.stringify(shown)}
           origin: promo.origin()
         });
         return { item: item ?? null };
+      }
+      case "promo-tools": {
+        if (!binding.service || promo.enabled && !await promo.enabled(binding, request))
+          return { tools: [] };
+        const state = await present(await binding.service.state(), binding, request);
+        return {
+          tools: await promo.kit.tools({
+            form: "inline",
+            tier: state.pro && !state.trial ? "pro" : "trial",
+            locale: promo.locale(),
+            host: binding.host,
+            origin: promo.origin()
+          })
+        };
       }
       case "promo-event": {
         const id = text2(body.id);
@@ -11835,7 +11880,7 @@ var import_node_path16 = require("node:path");
 // package.json
 var package_default = {
   name: "warmpass",
-  version: "0.1.10",
+  version: "0.1.11",
   private: true,
   type: "module",
   description: "Cross-agent handoff engine and MCP server: turns the last coding session's local log into a capsule under 1,500 tokens for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.",
@@ -44553,7 +44598,7 @@ var dshAdapter = {
         out.push(ref);
         if (out.length >= cap) return out;
       } else {
-        fallbackEmptyRef ??= ref;
+        fallbackEmptyRef ??= { ...ref, empty: true };
       }
     }
     return out.length > 0 ? out : fallbackEmptyRef ? [fallbackEmptyRef] : [];
@@ -44563,6 +44608,12 @@ var dshAdapter = {
   },
   async readTailSlice(ref, maxTurns = 8) {
     const content = readDshJsonlContent(ref.sourcePath);
+    if (!hasDshConversationTurns(content)) {
+      return finalizeTurnSlice(
+        { userPrompts: [], assistantConclusions: [], touchedFiles: [], failedCommands: [], metricLines: [] },
+        maxTurns
+      );
+    }
     const rawBytes = Buffer.byteLength(content, "utf8");
     const lines = content.split(/\r?\n/).filter(Boolean);
     const tailLines = lines.slice(-400);
@@ -44964,7 +45015,7 @@ async function discoverLatestAcrossHosts(repoPath, machine, options) {
   let latest = null;
   for (const ref of refs) {
     if (!ref) continue;
-    if (!latest || ref.updatedAtMs > latest.updatedAtMs) {
+    if (!latest || compareRefs(ref, latest) < 0) {
       latest = ref;
     }
   }
@@ -44988,7 +45039,10 @@ async function listRecentAcrossHosts(repoPath, machine, options) {
       }
     })
   );
-  return batches.flat().sort((a, b) => b.updatedAtMs - a.updatedAtMs).slice(0, totalLimit);
+  return batches.flat().sort(compareRefs).slice(0, totalLimit);
+}
+function compareRefs(a, b) {
+  return Number(Boolean(a.empty)) - Number(Boolean(b.empty)) || b.updatedAtMs - a.updatedAtMs;
 }
 function sessionIdMatches(candidateId, wantedId) {
   const cand = candidateId.trim().toLowerCase();
@@ -45044,6 +45098,82 @@ var import_node_crypto7 = __toESM(require("node:crypto"), 1);
 var import_node_crypto6 = __toESM(require("node:crypto"), 1);
 var import_node_fs24 = __toESM(require("node:fs"), 1);
 var import_node_path27 = __toESM(require("node:path"), 1);
+
+// src/core/i18n.ts
+function asUiLang(value) {
+  if (typeof value !== "string") return void 0;
+  const v = value.trim().toLowerCase();
+  if (v === "en" || v.startsWith("en-") || v.startsWith("en_")) return "en";
+  if (v === "zh" || v.startsWith("zh-") || v.startsWith("zh_")) return "zh";
+  return void 0;
+}
+var NO_BASELINE = { zh: "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55", en: "No baseline recorded yet" };
+function isNoBaseline(text3) {
+  return text3 === NO_BASELINE.zh || text3 === NO_BASELINE.en;
+}
+var SCHEMA_DRIFT_REASON_EN = "The source host's session log did not match any known message format, so this capsule falls back to the Git working tree and live diagnostics.";
+function localizeDegradedReason(reason, lang) {
+  if (!reason || lang === "zh") return reason;
+  return reason === SCHEMA_DRIFT_REASON ? SCHEMA_DRIFT_REASON_EN : reason;
+}
+var PREVIEW = {
+  notFound: { zh: "\u672A\u53D1\u73B0\u540C\u4ED3\u5E93\u5176\u5B83\u5BBF\u4E3B\u7684\u8FD1\u671F\u6D3B\u8DC3\u4F1A\u8BDD", en: "No recent session from another agent in this repository" },
+  sessionNotFound: {
+    zh: "\u672A\u627E\u5230\u6307\u5B9A\u7684\u5E76\u884C\u4F1A\u8BDD\uFF08\u8BF7\u5148\u7528 peek \u67E5\u770B\u5F53\u524D\u4ED3\u5E93\u53EF\u7528\u7684 sessionId\uFF09",
+    en: "The requested parallel session was not found in this repository (run peek to list the available session ids)"
+  },
+  unsafeRoot: {
+    zh: "\u8BF7\u4F20\u5165\u5177\u4F53\u4ED3\u5E93\u7684\u8DEF\u5F84\uFF1A\u5F53\u524D\u76EE\u5F55\u662F\u4E3B\u76EE\u5F55\u6216\u5B83\u7684\u4E0A\u7EA7\uFF0C\u4E0D\u5728\u67D0\u4E2A\u9879\u76EE\u91CC",
+    en: "Enter the path of a specific repository: this folder is your home folder or above it"
+  }
+};
+function sessionTitle(host, kind, lang) {
+  if (lang === "en") {
+    if (kind === "degraded") return `${host}: log format not recognized`;
+    if (kind === "empty") return `${host}: new session, no messages yet`;
+    return `${host} session`;
+  }
+  if (kind === "degraded") return `${host} \u65E5\u5FD7\u7ED3\u6784\u964D\u7EA7`;
+  if (kind === "empty") return `${host} \u65B0\u4F1A\u8BDD\uFF0C\u8FD8\u6CA1\u53D1\u8FC7\u6D88\u606F`;
+  return `${host} \u4F1A\u8BDD\u73B0\u573A`;
+}
+function peekFallbackPreview(host, state, lang) {
+  const { degraded, empty, dirtyCount } = state;
+  if (lang === "en") {
+    if (degraded) return `${host}: log format not recognized; using the Git working tree instead (${dirtyCount} changed files)`;
+    if (dirtyCount > 0) return `${dirtyCount} uncommitted changed files`;
+    return empty ? `${host}: new session, no messages yet` : `Found a ${host} session`;
+  }
+  if (degraded) return `${host} \u65E5\u5FD7\u7ED3\u6784\u964D\u7EA7\uFF0C\u5DF2\u4F7F\u7528 Git \u810F\u5DE5\u4F5C\u533A\u515C\u5E95\uFF08${dirtyCount} \u4E2A\u53D8\u66F4\u6587\u4EF6\uFF09`;
+  if (dirtyCount > 0) return `\u68C0\u6D4B\u5230 ${dirtyCount} \u4E2A\u672A\u63D0\u4EA4\u53D8\u66F4\u6587\u4EF6`;
+  return empty ? `${host} \u65B0\u4F1A\u8BDD\uFF0C\u8FD8\u6CA1\u53D1\u8FC7\u6D88\u606F` : `\u53D1\u73B0 ${host} \u4F1A\u8BDD\u73B0\u573A`;
+}
+function capsuleText(lang) {
+  const en = lang === "en";
+  return {
+    exitCode: (code) => en ? `exit code ${code}` : `\u9000\u51FA\u7801 ${code}`,
+    ranCommand: (cmd) => en ? `Ran \`${cmd}\`` : `\u6267\u884C\u547D\u4EE4 \`${cmd}\``,
+    metricDiverged: (name, val) => en ? `Training metric diverged (${name}=${val})` : `\u8BAD\u7EC3\u6307\u6807\u53D1\u6563 (${name}=${val})`,
+    overflow: (line) => en ? `Numeric overflow or exploding gradients: ${line}` : `\u6570\u503C\u6EA2\u51FA\u6216\u68AF\u5EA6\u7206\u70B8\uFF1A${line}`,
+    runLine: (line) => en ? `Experiment run (${line})` : `\u5B9E\u9A8C\u8F6E\u6B21 (${line})`,
+    worse: (name, best, now, delta) => en ? `${name} got worse than the best baseline ${best}: ${now} (+${delta})` : `${name} \u76F8\u6BD4\u6700\u4F18\u57FA\u7EBF ${best} \u6076\u5316\u81F3 ${now} (+${delta})`,
+    dropped: (name, best, now, delta) => en ? `${name} dropped below the best baseline ${best}: ${now} (-${delta})` : `${name} \u76F8\u6BD4\u6700\u4F18\u57FA\u7EBF ${best} \u6389\u70B9\u81F3 ${now} (-${delta})`,
+    defaultHypothesis: en ? "Check how the current model or hyperparameter change affects the eval metrics" : "\u9A8C\u8BC1\u5F53\u524D\u6A21\u578B\u7ED3\u6784\u6216\u8D85\u53C2\u6539\u52A8\u5BF9\u8BC4\u6D4B\u6307\u6807\u7684\u5F71\u54CD",
+    noBaseline: NO_BASELINE[lang],
+    goalDirty: (file2, total) => en ? `Finish the uncommitted changes to ${file2}${total > 1 ? ` and ${total - 1} other file${total > 2 ? "s" : ""}` : ""}` : `\u7EE7\u7EED\u5B8C\u6210 ${file2} \u7B49 ${total} \u4E2A\u672A\u63D0\u4EA4\u6587\u4EF6\u7684\u4FEE\u6539`,
+    goalDefault: en ? "Pick up the development and verification the previous agent left unfinished" : "\u63A5\u7EED\u4E0A\u4E00\u5BBF\u4E3B\u672A\u5B8C\u6210\u7684\u5F00\u53D1\u4E0E\u9A8C\u8BC1\u4EFB\u52A1",
+    stoppedAt: (said) => en ? `The previous agent stopped at: ${said}` : `\u4E0A\u4E00\u5BBF\u4E3B\u505C\u5728\uFF1A${said}`,
+    focusWithFailure: (focus, cmd, code, stopped) => en ? `Work toward "${focus}". The previous agent's last failing command was \`${cmd}\` (Exit ${code}); fix it first if it is related.${stopped ? ` ${stopped}` : ""}` : `\u56F4\u7ED5\u76EE\u6807\u300C${focus}\u300D\u63A8\u8FDB\u3002\u4E0A\u4E00\u5BBF\u4E3B\u6700\u8FD1\u4E00\u6761\u6CA1\u8DD1\u901A\u7684\u547D\u4EE4\u662F \`${cmd}\` (Exit ${code})\uFF0C\u4E0E\u76EE\u6807\u76F8\u5173\u5C31\u5148\u89E3\u51B3\u5B83\u3002${stopped ? ` ${stopped}` : ""}`,
+    focusOnly: (focus, stopped) => en ? stopped ? `Go straight to the focus task: ${focus}. ${stopped}` : `Go straight to the focus task: ${focus}` : stopped ? `\u76F4\u63A5\u6267\u884C\u7126\u70B9\u4EFB\u52A1\uFF1A${focus}\u3002${stopped}` : `\u76F4\u63A5\u6267\u884C\u7126\u70B9\u4EFB\u52A1\uFF1A${focus}`,
+    fixFailure: (cmd, code) => en ? `First find and fix the error from \`${cmd}\` (Exit ${code}); once it passes, continue with the current sub-goal.` : `\u5148\u5B9A\u4F4D\u5E76\u4FEE\u590D\u547D\u4EE4 \`${cmd}\` \u7684\u62A5\u9519\uFF08Exit ${code}\uFF09\uFF0C\u9A8C\u8BC1\u901A\u8FC7\u540E\u518D\u7EE7\u7EED\u63A8\u8FDB\u5F53\u524D\u5B50\u76EE\u6807\u3002`,
+    researchNext: (metric) => en ? `Using the latest run output (${metric}), check hyperparameters and implementation limits, avoid the approaches already ruled out, and start the next run.` : `\u57FA\u4E8E\u6700\u65B0\u5B9E\u9A8C\u8F93\u51FA\uFF08${metric}\uFF09\u68C0\u67E5\u8D85\u53C2\u4E0E\u5B9E\u73B0\u8FB9\u754C\uFF0C\u907F\u5F00\u5DF2\u8BC1\u4F2A\u65B9\u6848\u5E76\u542F\u52A8\u4E0B\u4E00\u8F6E\u9A8C\u8BC1\u3002`,
+    continueFrom: (said, files) => en ? `Continue from the previous agent's last conclusion: ${said}${files ? ` Review the uncommitted changes (${files}) before going further.` : ""}` : `\u627F\u63A5\u4E0A\u4E00\u5BBF\u4E3B\u7684\u6700\u540E\u7ED3\u8BBA\u7EE7\u7EED\uFF1A${said}${files ? ` \u5148\u6838\u5BF9\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08${files}\uFF09\u518D\u5F80\u4E0B\u505A\u3002` : ""}`,
+    reviewDirty: (files) => en ? `Review the uncommitted changes (${files}), finish the remaining logic and run the tests.` : `\u5BA1\u67E5\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08${files}\uFF09\uFF0C\u8865\u9F50\u5269\u4F59\u903B\u8F91\u5E76\u8FD0\u884C\u6D4B\u8BD5\u9A8C\u8BC1\u3002`,
+    nextDefault: en ? "Check the current state of the workspace and carry on with the unfinished task." : "\u68C0\u67E5\u5F53\u524D\u5DE5\u4F5C\u533A\u72B6\u6001\u5E76\u7EE7\u7EED\u6267\u884C\u672A\u5B8C\u4EFB\u52A1\u3002"
+  };
+}
+
+// src/core/sanitizer.ts
 var ANCHOR_TTL_MS = 24 * 60 * 60 * 1e3;
 function redactCapsuleSecrets(capsule) {
   return {
@@ -45205,17 +45335,18 @@ function extractDecisionsDeterministic(slice) {
   }
   return found;
 }
-function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds) {
+function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds, lang = "zh") {
+  const T = capsuleText(lang);
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   const bestByMetric = /* @__PURE__ */ new Map();
   const allLines = [
-    ...priorBaselineLine && priorBaselineLine !== "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55" ? [priorBaselineLine] : [],
+    ...priorBaselineLine && !isNoBaseline(priorBaselineLine) ? [priorBaselineLine] : [],
     ...metricLines
   ];
   for (let idx = 0; idx < allLines.length; idx++) {
     const line = allLines[idx];
-    const isPriorSeed = Boolean(priorBaselineLine && idx === 0 && priorBaselineLine !== "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55");
+    const isPriorSeed = Boolean(priorBaselineLine && idx === 0 && !isNoBaseline(priorBaselineLine));
     METRIC_PAIR_RE.lastIndex = 0;
     let match;
     while ((match = METRIC_PAIR_RE.exec(line)) !== null) {
@@ -45230,8 +45361,8 @@ function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds) {
           seen.add(id);
           out.push({
             id,
-            approach: redactSecrets(`\u8BAD\u7EC3\u6307\u6807\u53D1\u6563 (${rawName}=${rawVal})`),
-            whyFailed: redactSecrets(`\u6570\u503C\u6EA2\u51FA\u6216\u68AF\u5EA6\u7206\u70B8\uFF1A${line.slice(0, 140)}`),
+            approach: redactSecrets(T.metricDiverged(rawName, rawVal)),
+            whyFailed: redactSecrets(T.overflow(line.slice(0, 140))),
             enabled: !disabledIds.has(id)
           });
         }
@@ -45254,10 +45385,8 @@ function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds) {
             seen.add(id);
             out.push({
               id,
-              approach: redactSecrets(`\u5B9E\u9A8C\u8F6E\u6B21 (${line.slice(0, 90)})`),
-              whyFailed: redactSecrets(
-                `${rawName} \u76F8\u6BD4\u6700\u4F18\u57FA\u7EBF ${best.value} \u6076\u5316\u81F3 ${num} (+${(num - best.value).toFixed(4)})`
-              ),
+              approach: redactSecrets(T.runLine(line.slice(0, 90))),
+              whyFailed: redactSecrets(T.worse(rawName, best.value, num, (num - best.value).toFixed(4))),
               enabled: !disabledIds.has(id)
             });
           }
@@ -45271,10 +45400,8 @@ function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds) {
             seen.add(id);
             out.push({
               id,
-              approach: redactSecrets(`\u5B9E\u9A8C\u8F6E\u6B21 (${line.slice(0, 90)})`),
-              whyFailed: redactSecrets(
-                `${rawName} \u76F8\u6BD4\u6700\u4F18\u57FA\u7EBF ${best.value} \u6389\u70B9\u81F3 ${num} (-${(best.value - num).toFixed(4)})`
-              ),
+              approach: redactSecrets(T.runLine(line.slice(0, 90))),
+              whyFailed: redactSecrets(T.dropped(rawName, best.value, num, (best.value - num).toFixed(4))),
               enabled: !disabledIds.has(id)
             });
           }
@@ -45284,20 +45411,20 @@ function extractMetricRegressions(metricLines, priorBaselineLine, disabledIds) {
   }
   return out.slice(0, 3);
 }
-function summarizeFailureOutput(stderrTail, exitCode) {
+function summarizeFailureOutput(stderrTail, exitCode, lang) {
   const lines = stderrTail.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length === 0) return `\u9000\u51FA\u7801 ${exitCode}`;
+  if (lines.length === 0) return capsuleText(lang).exitCode(exitCode);
   const telling = lines.filter(
     (l) => /error|exception|traceback|fail|denied|not found|cannot|unable|undefined|refused|timed? ?out|错误|失败|异常|无法|找不到/i.test(l)
   );
   return (telling.length > 0 ? telling.slice(-2) : lines.slice(-2)).join(" | ");
 }
-function extractDeadEndsDeterministic(slice, disabledIds, priorBaselineLine) {
+function extractDeadEndsDeterministic(slice, disabledIds, priorBaselineLine, lang = "zh") {
   const items = [];
   const seenKeys = /* @__PURE__ */ new Set();
   for (const fc of slice.failedCommands) {
-    const approach = `\u6267\u884C\u547D\u4EE4 \`${redactSecrets(fc.cmd).slice(0, 100)}\``;
-    const whyFailed = `Exit ${fc.exitCode}: ${redactSecrets(summarizeFailureOutput(fc.stderrTail, fc.exitCode)).slice(0, 180)}`;
+    const approach = capsuleText(lang).ranCommand(redactSecrets(fc.cmd).slice(0, 100));
+    const whyFailed = `Exit ${fc.exitCode}: ${redactSecrets(summarizeFailureOutput(fc.stderrTail, fc.exitCode, lang)).slice(0, 180)}`;
     const id = makeStableId("de", `${fc.cmd}:${fc.exitCode}`);
     if (!seenKeys.has(id)) {
       seenKeys.add(id);
@@ -45340,7 +45467,7 @@ function extractDeadEndsDeterministic(slice, disabledIds, priorBaselineLine) {
     }
   }
   if (items.length < 6 && slice.metricLines.length > 0) {
-    for (const reg of extractMetricRegressions(slice.metricLines, priorBaselineLine, disabledIds)) {
+    for (const reg of extractMetricRegressions(slice.metricLines, priorBaselineLine, disabledIds, lang)) {
       if (!seenKeys.has(reg.id)) {
         seenKeys.add(reg.id);
         items.push(reg);
@@ -45350,7 +45477,8 @@ function extractDeadEndsDeterministic(slice, disabledIds, priorBaselineLine) {
   }
   return items.slice(0, 6);
 }
-function extractResearchExtDeterministic(slice, anchor2, focus) {
+function extractResearchExtDeterministic(slice, anchor2, focus, lang = "zh") {
+  const T = capsuleText(lang);
   const combined = [...slice.userPrompts, ...slice.assistantConclusions];
   let hypothesis = "";
   if (focus?.trim()) {
@@ -45367,12 +45495,12 @@ function extractResearchExtDeterministic(slice, anchor2, focus) {
     }
   }
   if (!hypothesis) {
-    const latestPrompt = slice.userPrompts.at(-1) ?? anchor2?.researchExt?.hypothesis ?? "\u9A8C\u8BC1\u5F53\u524D\u6A21\u578B\u7ED3\u6784\u6216\u8D85\u53C2\u6539\u52A8\u5BF9\u8BC4\u6D4B\u6307\u6807\u7684\u5F71\u54CD";
+    const latestPrompt = slice.userPrompts.at(-1) ?? anchor2?.researchExt?.hypothesis ?? T.defaultHypothesis;
     hypothesis = redactSecrets(latestPrompt).slice(0, 140);
   }
   const metrics = slice.metricLines.map(redactSecrets);
-  const priorBaseline = anchor2?.researchExt?.baselineMetric && anchor2.researchExt.baselineMetric !== "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55" ? redactSecrets(anchor2.researchExt.baselineMetric) : void 0;
-  let baselineMetric = priorBaseline ?? "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55";
+  const priorBaseline = anchor2?.researchExt?.baselineMetric && !isNoBaseline(anchor2.researchExt.baselineMetric) ? redactSecrets(anchor2.researchExt.baselineMetric) : void 0;
+  let baselineMetric = priorBaseline ?? T.noBaseline;
   let latestRunDelta;
   if (metrics.length === 1) {
     if (priorBaseline && metrics[0] !== priorBaseline) {
@@ -45406,7 +45534,8 @@ function leadSentence(text3, max) {
   }
   return out.length > max ? `${out.slice(0, max - 1)}\u2026` : out;
 }
-function deriveGoalNow(slice, gitState, focus) {
+function deriveGoalNow(slice, gitState, focus, lang) {
+  const T = capsuleText(lang);
   if (focus?.trim()) {
     return redactSecrets(focus.trim()).slice(0, 200);
   }
@@ -45415,9 +45544,9 @@ function deriveGoalNow(slice, gitState, focus) {
     return leadSentence(redactSecrets(lastPrompt), 160);
   }
   if (gitState.dirtyFiles.length > 0) {
-    return `\u7EE7\u7EED\u5B8C\u6210 ${gitState.dirtyFiles[0].path} \u7B49 ${gitState.dirtyTotal ?? gitState.dirtyFiles.length} \u4E2A\u672A\u63D0\u4EA4\u6587\u4EF6\u7684\u4FEE\u6539`;
+    return T.goalDirty(gitState.dirtyFiles[0].path, gitState.dirtyTotal ?? gitState.dirtyFiles.length);
   }
-  return "\u63A5\u7EED\u4E0A\u4E00\u5BBF\u4E3B\u672A\u5B8C\u6210\u7684\u5F00\u53D1\u4E0E\u9A8C\u8BC1\u4EFB\u52A1";
+  return T.goalDefault;
 }
 function oneLine(text3, max) {
   const flat = text3.replace(/\s+/g, " ").trim();
@@ -45427,36 +45556,34 @@ var MOVED_ON_AFTER = 3;
 function blockingFailure(slice) {
   return slice.failedCommands.filter((f) => (f.laterSuccesses ?? 0) < MOVED_ON_AFTER).at(-1);
 }
-function deriveNextAction(slice, gitState, mode, focus) {
+function deriveNextAction(slice, gitState, mode, focus, lang) {
+  const T = capsuleText(lang);
   const cleanFocus = focus?.trim() ? redactSecrets(focus.trim()).slice(0, 180) : "";
   const lastFailed = blockingFailure(slice);
   const failedCmd = lastFailed ? oneLine(redactSecrets(lastFailed.cmd), 80) : "";
   if (cleanFocus) {
     const lastSaid = slice.assistantConclusions.at(-1);
-    const stoppedAt = lastSaid ? `\u4E0A\u4E00\u5BBF\u4E3B\u505C\u5728\uFF1A${oneLine(redactSecrets(lastSaid), lastFailed ? 80 : 120)}` : "";
+    const stoppedAt = lastSaid ? T.stoppedAt(oneLine(redactSecrets(lastSaid), lastFailed ? 80 : 120)) : "";
     if (lastFailed) {
-      return `\u56F4\u7ED5\u76EE\u6807\u300C${cleanFocus}\u300D\u63A8\u8FDB\u3002\u4E0A\u4E00\u5BBF\u4E3B\u6700\u8FD1\u4E00\u6761\u6CA1\u8DD1\u901A\u7684\u547D\u4EE4\u662F \`${failedCmd}\` (Exit ${lastFailed.exitCode})\uFF0C\u4E0E\u76EE\u6807\u76F8\u5173\u5C31\u5148\u89E3\u51B3\u5B83\u3002${stoppedAt ? ` ${stoppedAt}` : ""}`;
+      return T.focusWithFailure(cleanFocus, failedCmd, lastFailed.exitCode, stoppedAt);
     }
-    return stoppedAt ? `\u76F4\u63A5\u6267\u884C\u7126\u70B9\u4EFB\u52A1\uFF1A${cleanFocus}\u3002${stoppedAt}` : `\u76F4\u63A5\u6267\u884C\u7126\u70B9\u4EFB\u52A1\uFF1A${cleanFocus}`;
+    return T.focusOnly(cleanFocus, stoppedAt);
   }
   if (lastFailed) {
-    return `\u5148\u5B9A\u4F4D\u5E76\u4FEE\u590D\u547D\u4EE4 \`${failedCmd}\` \u7684\u62A5\u9519\uFF08Exit ${lastFailed.exitCode}\uFF09\uFF0C\u9A8C\u8BC1\u901A\u8FC7\u540E\u518D\u7EE7\u7EED\u63A8\u8FDB\u5F53\u524D\u5B50\u76EE\u6807\u3002`;
+    return T.fixFailure(failedCmd, lastFailed.exitCode);
   }
   if (mode === "research_ml" && slice.metricLines.length > 0) {
-    return redactSecrets(
-      `\u57FA\u4E8E\u6700\u65B0\u5B9E\u9A8C\u8F93\u51FA\uFF08${slice.metricLines.at(-1).slice(0, 80)}\uFF09\u68C0\u67E5\u8D85\u53C2\u4E0E\u5B9E\u73B0\u8FB9\u754C\uFF0C\u907F\u5F00\u5DF2\u8BC1\u4F2A\u65B9\u6848\u5E76\u542F\u52A8\u4E0B\u4E00\u8F6E\u9A8C\u8BC1\u3002`
-    );
+    return redactSecrets(T.researchNext(slice.metricLines.at(-1).slice(0, 80)));
   }
   const topFiles = gitState.dirtyFiles.slice(0, 3).map((f) => f.path).join(", ");
   const lastAssistant = slice.assistantConclusions.at(-1);
   if (lastAssistant) {
-    const tail = topFiles ? `\u5148\u6838\u5BF9\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08${topFiles}\uFF09\u518D\u5F80\u4E0B\u505A\u3002` : "";
-    return `\u627F\u63A5\u4E0A\u4E00\u5BBF\u4E3B\u7684\u6700\u540E\u7ED3\u8BBA\u7EE7\u7EED\uFF1A${oneLine(redactSecrets(lastAssistant), 120)}${tail ? ` ${tail}` : ""}`;
+    return T.continueFrom(oneLine(redactSecrets(lastAssistant), 120), topFiles);
   }
   if (topFiles) {
-    return `\u5BA1\u67E5\u672A\u63D0\u4EA4\u53D8\u66F4\uFF08${topFiles}\uFF09\uFF0C\u8865\u9F50\u5269\u4F59\u903B\u8F91\u5E76\u8FD0\u884C\u6D4B\u8BD5\u9A8C\u8BC1\u3002`;
+    return T.reviewDirty(topFiles);
   }
-  return "\u68C0\u67E5\u5F53\u524D\u5DE5\u4F5C\u533A\u72B6\u6001\u5E76\u7EE7\u7EED\u6267\u884C\u672A\u5B8C\u4EFB\u52A1\u3002";
+  return T.nextDefault;
 }
 function mergeAnchorPrior(current, anchor2, disabledIds) {
   if (!anchor2) {
@@ -45578,6 +45705,7 @@ function estimateTokenCount(text3) {
 }
 function sanitizeStage1(ref, slice, gitState, options) {
   const now = options?.now ?? /* @__PURE__ */ new Date();
+  const lang = options?.lang ?? "zh";
   const mode = detectCapsuleMode(slice, gitState, options?.forceMode);
   const disabledSet = new Set(options?.disabledDeadEndIds ?? []);
   const focus = options?.focus?.trim() ? redactSecrets(options.focus.trim()).slice(0, 240) : void 0;
@@ -45597,7 +45725,8 @@ function sanitizeStage1(ref, slice, gitState, options) {
   const rawDeadEnds = extractDeadEndsDeterministic(
     slice,
     disabledSet,
-    reusableAnchor?.researchExt?.baselineMetric
+    reusableAnchor?.researchExt?.baselineMetric,
+    lang
   );
   const mergedPrior = mergeAnchorPrior(
     { decisionsLocked: rawDecisions, deadEnds: rawDeadEnds },
@@ -45633,7 +45762,7 @@ function sanitizeStage1(ref, slice, gitState, options) {
     repoRoot: gitState.repoRoot,
     mode,
     ...focus ? { focus } : {},
-    goalNow: deriveGoalNow(slice, orderedState, focus),
+    goalNow: deriveGoalNow(slice, orderedState, focus, lang),
     decisionsLocked: mergedPrior.decisionsLocked,
     deadEnds: mergedPrior.deadEnds,
     workspace: {
@@ -45643,9 +45772,9 @@ function sanitizeStage1(ref, slice, gitState, options) {
       activeDiagnostics,
       lastFailedCmd
     },
-    researchExt: mode === "research_ml" ? extractResearchExtDeterministic(slice, reusableAnchor, focus) : void 0,
-    health: slice.parseDegraded ? { parseDegraded: true, reason: slice.degradedReason } : { parseDegraded: false },
-    nextAction: deriveNextAction(slice, orderedState, mode, focus)
+    researchExt: mode === "research_ml" ? extractResearchExtDeterministic(slice, reusableAnchor, focus, lang) : void 0,
+    health: slice.parseDegraded ? { parseDegraded: true, reason: localizeDegradedReason(slice.degradedReason, lang) } : { parseDegraded: false },
+    nextAction: deriveNextAction(slice, orderedState, mode, focus, lang)
   });
   const sections = [
     `SOURCE_HOST: ${ref.host}`,
@@ -45756,6 +45885,11 @@ Rules:
 - If PRIOR_ANCHOR_STATE is present, retain still-valid locked decisions, deadEnds, and baselineMetric across agent hops.
 - Preserve negative knowledge (failed approaches, OOMs, metric drops, NaNs) in deadEnds so the next agent never repeats them.
 - Keep total output compact (< 900 tokens).`;
+function distillSystemPrompt(lang) {
+  if (!lang) return DISTILL_SYSTEM_PROMPT;
+  const rule = lang === "en" ? "- Write every text field in English (the reader's interface is English), even if RECENT_USER_PROMPTS are in another language. Keep code, paths, commands and error text verbatim." : "- Write every text field in concise Chinese (the reader's interface is Chinese). Keep code, paths, commands and error text verbatim.";
+  return DISTILL_SYSTEM_PROMPT.replace(/^- Match the language of RECENT_USER_PROMPTS.*$/m, rule);
+}
 function extractJsonObject(raw) {
   const trimmed = raw.trim();
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
@@ -45799,7 +45933,7 @@ function mergeLlmFieldsIntoCapsule(stage1, llmObj, disabledDeadEndIds) {
   if (base.mode === "research_ml" && typeof llmObj.researchExt === "object" && llmObj.researchExt !== null) {
     const rx = llmObj.researchExt;
     const hypothesis = typeof rx.hypothesis === "string" && rx.hypothesis.trim() ? rx.hypothesis.trim().slice(0, 200) : base.researchExt?.hypothesis ?? goalNow;
-    const baselineMetric = typeof rx.baselineMetric === "string" && rx.baselineMetric.trim() ? rx.baselineMetric.trim().slice(0, 160) : base.researchExt?.baselineMetric ?? "\u6682\u65E0\u5386\u53F2\u57FA\u7EBF\u8BB0\u5F55";
+    const baselineMetric = typeof rx.baselineMetric === "string" && rx.baselineMetric.trim() ? rx.baselineMetric.trim().slice(0, 160) : base.researchExt?.baselineMetric ?? NO_BASELINE.zh;
     const latestRunDelta = typeof rx.latestRunDelta === "string" && rx.latestRunDelta.trim() ? rx.latestRunDelta.trim().slice(0, 200) : base.researchExt?.latestRunDelta;
     researchExt = { hypothesis, baselineMetric, latestRunDelta };
   }
@@ -45854,7 +45988,7 @@ async function distillStage2(stage1, options) {
   if (options?.hostLlm) {
     try {
       const raw = await options.hostLlm({
-        system: DISTILL_SYSTEM_PROMPT,
+        system: distillSystemPrompt(options?.lang),
         user: stage1.evidenceText
       });
       const parsed = extractJsonObject(raw);
@@ -45874,7 +46008,7 @@ async function distillStage2(stage1, options) {
       try {
         const raw = await callOpenAiCompatible(
           cfg,
-          DISTILL_SYSTEM_PROMPT,
+          distillSystemPrompt(options?.lang),
           stage1.evidenceText,
           fetchFn,
           timeoutMs
@@ -46341,9 +46475,6 @@ function isUnsafeScanRoot(repoRoot, machine) {
   if (root === home2 || home2.startsWith(root.endsWith("/") ? root : `${root}/`)) return true;
   return import_node_path29.default.dirname(root) === root;
 }
-var NOT_FOUND_PREVIEW = "\u672A\u53D1\u73B0\u540C\u4ED3\u5E93\u5176\u5B83\u5BBF\u4E3B\u7684\u8FD1\u671F\u6D3B\u8DC3\u4F1A\u8BDD";
-var SESSION_NOT_FOUND_PREVIEW = "\u672A\u627E\u5230\u6307\u5B9A\u7684\u5E76\u884C\u4F1A\u8BDD\uFF08\u8BF7\u5148\u7528 peek \u67E5\u770B\u5F53\u524D\u4ED3\u5E93\u53EF\u7528\u7684 sessionId\uFF09";
-var UNSAFE_ROOT_PREVIEW = "\u8BF7\u4F20\u5165\u5177\u4F53\u4ED3\u5E93\u7684\u8DEF\u5F84\uFF1A\u5F53\u524D\u76EE\u5F55\u662F\u4E3B\u76EE\u5F55\u6216\u5B83\u7684\u4E0A\u7EA7\uFF0C\u4E0D\u5728\u67D0\u4E2A\u9879\u76EE\u91CC";
 function notFound(gitState, preview, candidates) {
   return {
     found: false,
@@ -46455,7 +46586,7 @@ async function resolveCandidatesAndWinner(params) {
   const evaluated = await Promise.all(
     refs.map(async (ref) => {
       const slice = await readSessionSlice(ref, Math.min(4, params.sliceTurns));
-      const rawTitle = ref.titleHint || slice.userPrompts.at(-1) || slice.assistantConclusions.at(-1) || (slice.parseDegraded ? `${ref.host} \u65E5\u5FD7\u7ED3\u6784\u964D\u7EA7` : `${ref.host} \u4F1A\u8BDD\u73B0\u573A`);
+      const rawTitle = ref.titleHint || slice.userPrompts.at(-1) || slice.assistantConclusions.at(-1) || sessionTitle(ref.host, slice.parseDegraded ? "degraded" : ref.empty ? "empty" : "found", params.lang);
       const affinityScore = scoreCandidateAffinity({
         ref,
         slice,
@@ -46477,7 +46608,9 @@ async function resolveCandidatesAndWinner(params) {
       return { ref, slice, candidate, affinityScore };
     })
   );
-  evaluated.sort((a, b) => b.affinityScore - a.affinityScore || b.ref.updatedAtMs - a.ref.updatedAtMs);
+  evaluated.sort(
+    (a, b) => Number(Boolean(a.ref.empty)) - Number(Boolean(b.ref.empty)) || b.affinityScore - a.affinityScore || b.ref.updatedAtMs - a.ref.updatedAtMs
+  );
   const candidates = evaluated.map((e) => e.candidate);
   if (params.sessionId?.trim()) {
     const matched = evaluated.find((e) => sessionIdMatches(e.ref.sessionId, params.sessionId)) ?? null;
@@ -46497,18 +46630,19 @@ async function peekLatestWorkspaceSession(options) {
   const gitState = collectWorkspaceGitState(targetPath, { skipDirty: options?.light });
   const nowMs = options?.nowMs ?? Date.now();
   const dirtyCount = gitState.dirtyTotal ?? gitState.dirtyFiles.length;
+  const lang = options?.lang ?? "zh";
   if (isUnsafeScanRoot(gitState.repoRoot, machine)) {
-    return notFound(gitState, UNSAFE_ROOT_PREVIEW);
+    return notFound(gitState, PREVIEW.unsafeRoot[lang]);
   }
   if (options?.light && !options.sessionId && !options.query && !options.focus) {
     const ref2 = await discoverLatestAcrossHosts(gitState.repoRoot, machine, {
       excludeHost: options?.excludeHost,
       preferredHost: options?.preferredHost
     });
-    if (!ref2) return notFound(gitState, NOT_FOUND_PREVIEW);
+    if (!ref2) return notFound(gitState, PREVIEW.notFound[lang]);
     const slice2 = await readSessionSlice(ref2, 4);
     const modeHint2 = detectCapsuleMode(slice2, gitState);
-    const rawPreview2 = ref2.titleHint || slice2.userPrompts.at(-1) || slice2.assistantConclusions.at(-1) || `\u53D1\u73B0 ${ref2.host} \u4F1A\u8BDD\u73B0\u573A`;
+    const rawPreview2 = ref2.titleHint || slice2.userPrompts.at(-1) || slice2.assistantConclusions.at(-1) || sessionTitle(ref2.host, slice2.parseDegraded ? "degraded" : ref2.empty ? "empty" : "found", lang);
     return {
       found: true,
       sourceHost: ref2.host,
@@ -46520,7 +46654,7 @@ async function peekLatestWorkspaceSession(options) {
       branch: gitState.branch,
       modeHint: modeHint2,
       preview: redactSecrets(rawPreview2).replace(/\s+/g, " ").slice(0, 140),
-      ...slice2.parseDegraded ? { parseDegraded: true, degradedReason: slice2.degradedReason } : {}
+      ...slice2.parseDegraded ? { parseDegraded: true, degradedReason: localizeDegradedReason(slice2.degradedReason, lang) } : {}
     };
   }
   const { winner, candidates } = await resolveCandidatesAndWinner({
@@ -46533,11 +46667,12 @@ async function peekLatestWorkspaceSession(options) {
     sessionId: options?.sessionId,
     query: options?.query,
     focus: options?.focus,
-    sliceTurns: 4
+    sliceTurns: 4,
+    lang
   });
   if (!winner) {
     if (options?.sessionId?.trim()) {
-      return notFound(gitState, SESSION_NOT_FOUND_PREVIEW, candidates);
+      return notFound(gitState, PREVIEW.sessionNotFound[lang], candidates);
     }
     const cached2 = loadLatestCapsule(gitState.repoRoot, machine);
     if (cached2 && cached2.sourceHost !== options?.excludeHost && (!options?.preferredHost || cached2.sourceHost === options.preferredHost)) {
@@ -46553,14 +46688,14 @@ async function peekLatestWorkspaceSession(options) {
         branch: gitState.branch,
         modeHint: cached2.mode,
         preview: cached2.goalNow,
-        ...cached2.health?.parseDegraded ? { parseDegraded: true, degradedReason: cached2.health.reason } : {}
+        ...cached2.health?.parseDegraded ? { parseDegraded: true, degradedReason: localizeDegradedReason(cached2.health.reason, lang) } : {}
       };
     }
-    return notFound(gitState, NOT_FOUND_PREVIEW);
+    return notFound(gitState, PREVIEW.notFound[lang]);
   }
   const { ref, slice } = winner;
   const modeHint = detectCapsuleMode(slice, gitState);
-  const rawPreview = ref.titleHint || slice.userPrompts.at(-1) || slice.assistantConclusions.at(-1) || (slice.parseDegraded ? `${ref.host} \u65E5\u5FD7\u7ED3\u6784\u964D\u7EA7\uFF0C\u5DF2\u4F7F\u7528 Git \u810F\u5DE5\u4F5C\u533A\u515C\u5E95\uFF08${dirtyCount} \u4E2A\u53D8\u66F4\u6587\u4EF6\uFF09` : dirtyCount > 0 ? `\u68C0\u6D4B\u5230 ${dirtyCount} \u4E2A\u672A\u63D0\u4EA4\u53D8\u66F4\u6587\u4EF6` : `\u53D1\u73B0 ${ref.host} \u4F1A\u8BDD\u73B0\u573A`);
+  const rawPreview = ref.titleHint || slice.userPrompts.at(-1) || slice.assistantConclusions.at(-1) || peekFallbackPreview(ref.host, { degraded: Boolean(slice.parseDegraded), empty: Boolean(ref.empty), dirtyCount }, lang);
   return {
     found: true,
     sourceHost: ref.host,
@@ -46573,7 +46708,7 @@ async function peekLatestWorkspaceSession(options) {
     modeHint,
     // 先脱敏再截断：反过来会把一个密钥切成两半，前半截原样留下
     preview: redactSecrets(rawPreview).replace(/\s+/g, " ").slice(0, 140),
-    ...slice.parseDegraded ? { parseDegraded: true, degradedReason: slice.degradedReason } : {},
+    ...slice.parseDegraded ? { parseDegraded: true, degradedReason: localizeDegradedReason(slice.degradedReason, lang) } : {},
     candidates
   };
 }
@@ -46646,7 +46781,8 @@ async function pullWorkspaceHandoff(options) {
     sessionId: options?.sessionId,
     query: options?.query,
     focus: options?.focus,
-    sliceTurns: 8
+    sliceTurns: 8,
+    lang: options?.lang ?? "zh"
   });
   if (!winner) {
     if (options?.sessionId?.trim()) {
@@ -46690,7 +46826,8 @@ async function pullWorkspaceHandoff(options) {
     focus: options?.focus,
     query: options?.query,
     ...subDir ? { subDir } : {},
-    anchorCapsule: crossHopAnchor
+    anchorCapsule: crossHopAnchor,
+    ...options?.lang ? { lang: options.lang } : {}
   });
   const effectiveLlmConfig = options?.llmConfig ?? loadLlmConfig(machine);
   const distilled = await distillStage2(stage1, {
@@ -47171,6 +47308,7 @@ async function startWarmPassServer(options) {
             ...sessionId && { sessionId },
             ...query && { query },
             ...focus && { focus },
+            ...asUiLang(url2.searchParams.get("lang")) && { lang: asUiLang(url2.searchParams.get("lang")) },
             machine
           });
           return sendJson(res, 200, summary);
@@ -47206,6 +47344,7 @@ async function startWarmPassServer(options) {
             ...focus && { focus },
             ...nextActionOverride && { nextActionOverride },
             ...disabledDeadEndIds && { disabledDeadEndIds },
+            ...asUiLang(body.lang) && { lang: asUiLang(body.lang) },
             ...options.hostLlm && { hostLlm: options.hostLlm },
             // 页面开在哪个宿主里，胶囊就是交给哪个宿主的（独立浏览器里打开时不知道，不填）
             ...asHost(options.host) && { receiverHost: asHost(options.host) },

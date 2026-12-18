@@ -30,4 +30,4 @@ You can also switch parallel sessions visually from the **Session source** dropd
 - 100% local log parsing and distillation; source code and transcripts never leave your machine.
 - 5 free handoffs without sign-in, then a one-time lifetime Pro purchase: ¥19.9 in mainland China or $5 elsewhere, with a 7-day full refund and no subscription.
 - Documentation: https://zhiyuanv.com/warmpass.html · Privacy Policy: https://zhiyuanv.com/software.html#warmpass-privacy
-- **Companion Tool — [NoteRecall](https://zhiyuanv.com/noterecall.html?from=warmpass_vscode)**: Persist durable architecture decisions & debugging conclusions from your coding sessions into a local SQLite/Markdown second brain with cited Q&A (`inkmap.noterecall-vscode`).
+- **Companion Tool — [NoteHandoff](https://zhiyuanv.com/notehandoff.html?from=warmpass_vscode)**: Persist durable architecture decisions & debugging conclusions from your coding sessions into a local SQLite/Markdown second brain with cited Q&A (`inkmap.noterecall-vscode`).

@@ -111,6 +111,6 @@ WarmPass pulls that exact `sessionId` with your new `focus`, distilling locked d
 
 ## Companion Local-First Tools
 
-- [**NoteRecall**](https://zhiyuanv.com/noterecall.html?from=warmpass_readme) — Local AI notes, memo & second brain: save session conclusions from Cursor, Claude Code & Codex into one SQLite/Markdown vault and ask with verbatim date-verified citations.
+- [**NoteHandoff**](https://zhiyuanv.com/notehandoff.html?from=warmpass_readme) — Local AI notes, memo & second brain: save session conclusions from Cursor, Claude Code & Codex into one SQLite/Markdown vault and ask with verbatim date-verified citations.
 - [**ClaimDiff**](https://zhiyuanv.com/claimdiff.html?from=warmpass_readme) — Verify AI coding claims against real `git diff` hunks before merging.
 - [**Inkmap**](https://zhiyuanv.com/inkmap.html?from=warmpass_readme) — Interactive two-way Markdown mind map (`Markmap`) & Mermaid flowchart editor.
