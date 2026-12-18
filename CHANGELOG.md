@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.1.14 (2026-12-18)
+
+- The review page follows the host's light or dark colours (it used to be dark everywhere).
+- People still on their free uses now see suggestions too, not only Pro members.
+- Suggestions of other Yunfan tools now come from the server and only appear at a pause: right after you finish something, or once a result has been on screen for a while. Never while you are typing or a dialog is open. The card is smaller, uses the host's light or dark colours, and its menu has "Don't recommend this product".
+- The account panel lists "More tools", and stays inside the window in narrow panels.
+- DeepSeek Harness: the plugin now updates itself when a new version is out; elsewhere a small note says a newer version is available.
+- Paying by card: the card form opens inside the panel, and the buy button is always in view.
+
 ## 0.1.13 (2026-12-18)
 
 - Links in VS Code, Cursor, Open VSX and the MCP server now point at the renamed public repository (0.1.12 was published for DeepSeek Harness only).
