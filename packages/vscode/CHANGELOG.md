@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.13 (2026-12-18)
+
+- Links in VS Code, Cursor, Open VSX and the MCP server now point at the renamed public repository (0.1.12 was published for DeepSeek Harness only).
+
 ## 0.1.12 (2026-12-18)
 
 - DeepSeek Harness: after you copy a handoff, WarmPass may ask once whether you want to star it on GitHub, and once more later if you chose "Later". Nothing is asked again after that.
